@@ -2,6 +2,7 @@
 .env
 .env.*
 !.env.example
+.vercel/
 
 # Virtual environments
 .venv/
@@ -30,3 +31,5 @@ media/
 .idea/
 .DS_Store
 Thumbs.db
+.vercel
+.env*
