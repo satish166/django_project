@@ -1,0 +1,252 @@
+from decimal import Decimal
+
+from django.test import TestCase
+from django.urls import reverse
+
+from .models import Category, Product
+from .services import create_or_update_product, get_or_create_category, import_local_products
+from .views import PLP_PAGE_SIZE
+
+
+class ProductListingPageTests(TestCase):
+    def setUp(self):
+        self.electronics = Category.objects.create(name='Electronics', slug='electronics')
+        self.apparel = Category.objects.create(name='Apparel', slug='apparel')
+        self.empty_cat = Category.objects.create(name='Accessories', slug='accessories')
+
+        self.p_under_500 = Product.objects.create(
+            category=self.apparel,
+            name='Cotton Tee',
+            price=Decimal('499.99'),
+            description='Soft everyday t-shirt',
+            stock=10,
+            available=True,
+        )
+        self.p_500 = Product.objects.create(
+            category=self.apparel,
+            name='Casual Shirt',
+            price=Decimal('500.00'),
+            description='Regular fit shirt',
+            stock=0,
+            available=True,
+        )
+        self.p_1000 = Product.objects.create(
+            category=self.electronics,
+            name='Desk Lamp',
+            price=Decimal('1000.00'),
+            description='LED workspace lamp',
+            stock=4,
+            available=True,
+        )
+        self.p_hidden = Product.objects.create(
+            category=self.electronics,
+            name='Hidden Prototype',
+            price=Decimal('250.00'),
+            description='Not published yet',
+            stock=5,
+            available=False,
+        )
+
+    def test_hero_and_sidebar_counts_exclude_unavailable_products(self):
+        response = self.client.get(reverse('home'))
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.context['categories_count'], 3)
+        self.assertEqual(response.context['total_products_count'], 3)
+
+        categories_by_slug = {c.slug: c for c in response.context['categories']}
+        self.assertEqual(categories_by_slug['electronics'].active_product_count, 1)
+        self.assertEqual(categories_by_slug['apparel'].active_product_count, 2)
+        self.assertEqual(categories_by_slug['accessories'].active_product_count, 0)
+
+        self.assertNotContains(response, 'Hidden Prototype')
+        self.assertNotContains(response, '₹Under ₹500')
+        self.assertContains(response, 'Under ₹500')
+        self.assertContains(response, '₹500 – ₹999')
+
+    def test_price_presets_do_not_overlap(self):
+        res_under = self.client.get(reverse('home'), {'max_price': '499.99'})
+        self.assertEqual(
+            list(res_under.context['products']),
+            [self.p_under_500],
+        )
+        self.assertEqual(res_under.context['active_price_preset'], 'under_500')
+
+        res_mid = self.client.get(reverse('home'), {'min_price': '500', 'max_price': '999.99'})
+        self.assertEqual(
+            list(res_mid.context['products']),
+            [self.p_500],
+        )
+        self.assertEqual(res_mid.context['active_price_preset'], '500_999')
+
+        res_high = self.client.get(reverse('home'), {'min_price': '1000'})
+        self.assertEqual(
+            list(res_high.context['products']),
+            [self.p_1000],
+        )
+        self.assertEqual(res_high.context['active_price_preset'], '1000_plus')
+
+    def test_availability_and_search_filtering(self):
+        res_in_stock = self.client.get(reverse('home'), {'availability': 'in_stock'})
+        self.assertEqual(
+            list(res_in_stock.context['products']),
+            [self.p_under_500, self.p_1000],
+        )
+
+        res_out_stock = self.client.get(reverse('home'), {'availability': 'out_of_stock'})
+        self.assertEqual(
+            list(res_out_stock.context['products']),
+            [self.p_500],
+        )
+
+        res_search = self.client.get(reverse('home'), {'q': 'workspace'})
+        self.assertEqual(
+            list(res_search.context['products']),
+            [self.p_1000],
+        )
+
+    def test_empty_state_rendered_when_no_matches(self):
+        response = self.client.get(reverse('home'), {'q': 'does-not-exist'})
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.context['filtered_products_count'], 0)
+        self.assertContains(response, 'id="empty-state"')
+        self.assertContains(response, 'No matching products found')
+        self.assertContains(response, 'id="reset-filters-btn"')
+        self.assertContains(response, 'id="product-grid" class="product-grid" hidden')
+        self.assertContains(response, 'id="pagination-nav" class="pagination-nav" aria-label="Product catalog pagination"\n        hidden')
+
+    def test_server_side_pagination_sorting_and_ajax_partial(self):
+        for i in range(PLP_PAGE_SIZE):
+            Product.objects.create(
+                category=self.electronics,
+                name=f'Gadget {i:02d}',
+                price=Decimal(str(100 + i)),
+                description='Bulk test item',
+                stock=3,
+                available=True,
+            )
+
+        res_page_1 = self.client.get(reverse('home'), {'sort': 'price_desc'})
+        self.assertEqual(len(res_page_1.context['products']), PLP_PAGE_SIZE)
+        self.assertEqual(res_page_1.context['products'][0], self.p_1000)
+
+        res_page_2 = self.client.get(reverse('home'), {'sort': 'price_desc', 'page': 2})
+        self.assertEqual(len(res_page_2.context['products']), 3)
+        self.assertEqual(res_page_2.context['page_obj'].number, 2)
+
+        ajax_res = self.client.get(
+            reverse('home'),
+            {'category': 'electronics', 'page': 1},
+            HTTP_X_REQUESTED_WITH='XMLHttpRequest',
+        )
+        self.assertEqual(ajax_res.status_code, 200)
+        self.assertContains(ajax_res, 'id="catalog-results"')
+        self.assertNotContains(ajax_res, '<!DOCTYPE html>')
+
+        dash_res = self.client.get(reverse('dashboard'), {'category': 'apparel'})
+        self.assertEqual(dash_res.status_code, 200)
+        self.assertEqual(dash_res.context['filtered_products_count'], 2)
+
+
+class LocalCatalogServicesTests(TestCase):
+    def test_get_or_create_category_matches_slug_and_case(self):
+        cat1, created1 = get_or_create_category('Home & Living')
+        self.assertTrue(created1)
+        self.assertEqual(cat1.slug, 'home-living')
+
+        cat2, created2 = get_or_create_category('home & living')
+        self.assertFalse(created2)
+        self.assertEqual(cat1.id, cat2.id)
+
+    def test_create_or_update_product_and_import_local_products(self):
+        created = create_or_update_product(
+            name='Studio Lamp',
+            category_name='Workspace',
+            price='1299.50',
+            description='Warm LED task lamp',
+            stock=0,
+        )
+        self.assertEqual(created.category.slug, 'workspace')
+        self.assertEqual(created.price, Decimal('1299.50'))
+        self.assertTrue(created.available)
+        self.assertEqual(created.stock, 0)
+
+        imported = import_local_products([
+            {
+                'name': 'Studio Lamp',
+                'category': 'Workspace',
+                'price': '1199.00',
+                'description': 'Updated description',
+                'stock': 8,
+            },
+            {
+                'name': 'Canvas Tote',
+                'category': 'Accessories',
+                'price': '399.00',
+                'description': 'Everyday carry tote',
+                'stock': 15,
+            },
+        ])
+        self.assertEqual(len(imported), 2)
+        created.refresh_from_db()
+        self.assertEqual(created.price, Decimal('1199.00'))
+        self.assertEqual(created.stock, 8)
+
+    def test_invalid_product_inputs_raise_value_error(self):
+        with self.assertRaises(ValueError):
+            create_or_update_product(
+                name='   ',
+                category_name='Workspace',
+                price='100',
+                description='Invalid',
+            )
+        with self.assertRaises(ValueError):
+            create_or_update_product(
+                name='Negative Price',
+                category_name='Workspace',
+                price='-5',
+                description='Invalid',
+            )
+
+
+class HeaderCartAndPdpTests(TestCase):
+    def setUp(self):
+        self.category = Category.objects.create(name='Gadgets', slug='gadgets')
+        self.other_cat = Category.objects.create(name='Desk Gear', slug='desk-gear')
+
+        self.product = Product.objects.create(
+            category=self.category,
+            name='Mechanical Keyboard',
+            price=Decimal('2499.00'),
+            description='Tactile wireless keyboard',
+            stock=3,
+            available=True,
+        )
+
+    def test_navbar_categories_dropdown_uses_database_categories(self):
+        response = self.client.get(reverse('home'))
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'data-category="gadgets"')
+        self.assertContains(response, 'data-category="desk-gear"')
+        self.assertNotContains(response, 'Workspace')
+
+    def test_pdp_view_and_plp_view_details_link(self):
+        plp_res = self.client.get(reverse('home'))
+        pdp_url = reverse('product-detail-page', args=[self.product.id])
+        self.assertContains(plp_res, f'href="{pdp_url}" class="btn-view-details"')
+
+        pdp_res = self.client.get(pdp_url)
+        self.assertEqual(pdp_res.status_code, 200)
+        self.assertContains(pdp_res, 'Static Product Detail Layout')
+        self.assertContains(pdp_res, 'Wireless Headphones')
+
+        static_pdp_res = self.client.get(reverse('product-detail-static'))
+        self.assertEqual(static_pdp_res.status_code, 200)
+
+    def test_static_cart_view_and_add_to_cart_redirect(self):
+        cart_res = self.client.get(reverse('cart'))
+        self.assertEqual(cart_res.status_code, 200)
+        self.assertContains(cart_res, 'Static Cart Layout')
+
+        add_res = self.client.post(reverse('add-to-cart', args=[self.product.id]))
+        self.assertEqual(add_res.status_code, 302)
+        self.assertIn(reverse('login'), add_res['Location'])

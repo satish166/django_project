@@ -1,0 +1,62 @@
+{% extends 'layout/app.html' %}
+
+{% block title %}Login | Auth App{% endblock %}
+
+{% block content %}
+<section class="auth-card">
+    <div class="text-center">
+        <div class="brand-badge">
+            <i class="bi bi-shield-lock-fill"></i>
+        </div>
+        <h1 class="auth-title">Welcome Back</h1>
+        <p class="auth-subtitle">Sign in with your email and password</p>
+    </div>
+
+    <form action="{% url 'login' %}" method="POST">
+        {% csrf_token %}
+
+        {% if error %}
+        <div class="alert alert-danger alert-modern d-flex align-items-center gap-2 mb-3" role="alert">
+            <i class="bi bi-exclamation-triangle-fill"></i>
+            <span>{{ error }}</span>
+        </div>
+        {% endif %}
+
+        <!-- Email -->
+        <div class="mb-3">
+            <label for="email" class="form-label">Email</label>
+            <div class="input-group input-group-modern">
+                <span class="input-group-text"><i class="bi bi-envelope"></i></span>
+                <input type="email" name="email" id="email" class="form-control" value="{{ email|default_if_none:'' }}"
+                    placeholder="Enter email" required>
+            </div>
+        </div>
+
+        <!-- Password -->
+        <div class="mb-4">
+            <label for="password" class="form-label">Password</label>
+            <div class="input-group input-group-modern">
+                <span class="input-group-text"><i class="bi bi-lock"></i></span>
+                <input type="password" name="password" id="password" class="form-control" placeholder="Enter password"
+                    required>
+            </div>
+        </div>
+
+        <button type="submit"
+            class="btn btn-primary-gradient w-100 d-flex align-items-center justify-content-center gap-2">
+            <span>Login</span>
+            <i class="bi bi-arrow-right"></i>
+        </button>
+
+        <div class="auth-divider">
+            <span>Don't have an account?</span>
+        </div>
+
+        <a href="{% url 'register' %}"
+            class="btn btn-outline-modern w-100 d-flex align-items-center justify-content-center gap-2">
+            <i class="bi bi-person-plus"></i>
+            <span>Register</span>
+        </a>
+    </form>
+</section>
+{% endblock %}

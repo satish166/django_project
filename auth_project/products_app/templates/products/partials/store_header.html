@@ -1,0 +1,222 @@
+{% load static %}
+<header class="site-header" id="site-header">
+    <div class="container header-inner">
+        <div class="header-left">
+            <label for="mobile-nav-toggle" class="icon-action-btn mobile-only-btn" aria-label="Toggle navigation menu">
+                <i class="bi bi-list" aria-hidden="true"></i>
+            </label>
+
+            <a href="{% if request.user.is_authenticated %}{% url 'dashboard' %}{% else %}{% url 'home' %}{% endif %}"
+                class="brand-logo" aria-label="Verve Store Home">
+                <span class="brand-mark" aria-hidden="true">
+                    <svg width="22" height="22" viewBox="0 0 24 24" fill="none">
+                        <path d="M5 7.5L12 3.5L19 7.5V16.5L12 20.5L5 16.5V7.5Z" stroke="currentColor" stroke-width="2"
+                            stroke-linejoin="round" />
+                        <path d="M8.5 10L12 15.5L15.5 10" stroke="currentColor" stroke-width="2" stroke-linecap="round"
+                            stroke-linejoin="round" />
+                    </svg>
+                </span>
+                <span class="brand-text">
+                    <span class="brand-name">Verve</span>
+                    <span class="brand-tagline">Store</span>
+                </span>
+            </a>
+        </div>
+
+        <nav class="primary-nav" aria-label="Primary navigation">
+            <a href="{% if request.user.is_authenticated %}{% url 'dashboard' %}{% else %}{% url 'home' %}{% endif %}"
+                class="nav-link {% if request.resolver_match.url_name != 'cart' %}is-active{% endif %}">Home</a>
+            <a href="{% if request.user.is_authenticated %}{% url 'dashboard' %}{% else %}{% url 'home' %}{% endif %}#catalog-section"
+                class="nav-link">Shop</a>
+
+            <details class="nav-dropdown" id="nav-categories-dropdown">
+                <summary class="nav-link nav-dropdown-trigger">
+                    <span>Categories</span>
+                    <i class="bi bi-chevron-down" aria-hidden="true"></i>
+                </summary>
+                <div class="nav-dropdown-menu" role="menu" aria-label="Product categories">
+                    <a href="{% if request.user.is_authenticated %}{% url 'dashboard' %}{% else %}{% url 'home' %}{% endif %}#catalog-section"
+                        class="dropdown-item {% if not selected_category or selected_category == 'all' %}is-active{% endif %}"
+                        data-category="all" role="menuitem">
+                        <span>All Products</span>
+                        <i class="bi bi-arrow-right-short" aria-hidden="true"></i>
+                    </a>
+                    {% for category in header_categories %}
+                    <a href="{% if request.user.is_authenticated %}{% url 'dashboard' %}{% else %}{% url 'home' %}{% endif %}?category={{ category.slug }}#catalog-section"
+                        class="dropdown-item {% if selected_category == category.slug %}is-active{% endif %}"
+                        data-category="{{ category.slug }}" role="menuitem">
+                        <span>{{ category.name }}</span>
+                        <i class="bi bi-arrow-right-short" aria-hidden="true"></i>
+                    </a>
+                    {% endfor %}
+                </div>
+            </details>
+        </nav>
+
+        <form class="header-search" id="header-search-form" method="get"
+            action="{% if request.user.is_authenticated %}{% url 'dashboard' %}{% else %}{% url 'home' %}{% endif %}#catalog-section"
+            role="search" aria-label="Search products">
+            <span class="search-icon" aria-hidden="true">
+                <i class="bi bi-search"></i>
+            </span>
+            <label for="navbar-search-input" class="sr-only">Search products by name</label>
+            <input type="search" id="navbar-search-input" name="q" class="search-input"
+                placeholder="Search products by name..." value="{{ search_query|default:'' }}" autocomplete="off">
+        </form>
+
+        <div class="header-actions">
+            {% if request.user.is_authenticated %}
+            <details class="profile-menu" id="profile-menu-wrapper">
+                <summary class="icon-action-btn profile-btn" aria-label="Account profile">
+                    <span class="profile-avatar">{{ request.user.display_name|slice:":1"|upper }}</span>
+                    <span class="action-label">{{ request.user.display_name|truncatechars:14 }}</span>
+                    <i class="bi bi-chevron-down action-chevron" aria-hidden="true"></i>
+                </summary>
+                <div class="profile-dropdown" role="menu">
+                    <div class="profile-dropdown-header">
+                        <span class="profile-dropdown-name">{{ request.user.display_name }}</span>
+                        {% if request.user.email %}
+                        <span class="profile-dropdown-email">{{ request.user.email }}</span>
+                        {% endif %}
+                    </div>
+                    <a href="#account-modal" class="dropdown-item" role="menuitem">
+                        <i class="bi bi-person-vcard" aria-hidden="true"></i>
+                        <span>Account Details</span>
+                    </a>
+                    <a href="{% url 'dashboard' %}" class="dropdown-item" role="menuitem">
+                        <i class="bi bi-bag-heart" aria-hidden="true"></i>
+                        <span>My Storefront</span>
+                    </a>
+                    <a href="{% url 'cart' %}" class="dropdown-item" role="menuitem">
+                        <i class="bi bi-bag" aria-hidden="true"></i>
+                        <span>Shopping Cart (2)</span>
+                    </a>
+                    <a href="{% url 'logout' %}" class="dropdown-item dropdown-item-danger" role="menuitem">
+                        <i class="bi bi-box-arrow-right" aria-hidden="true"></i>
+                        <span>Sign Out</span>
+                    </a>
+                </div>
+            </details>
+            {% else %}
+            <a href="{% url 'login' %}" class="icon-action-btn" aria-label="Sign in to your account" title="Login">
+                <i class="bi bi-person" aria-hidden="true"></i>
+                <span class="action-label">Login</span>
+            </a>
+            {% endif %}
+
+            <a href="{% if request.user.is_authenticated %}{% url 'dashboard' %}{% else %}{% url 'home' %}{% endif %}#catalog-section"
+                class="icon-action-btn" aria-label="Wishlist" title="Wishlist">
+                <i class="bi bi-heart" aria-hidden="true"></i>
+            </a>
+
+            <!-- Static Mini Cart Dropdown (Ready for user's dynamic integration) -->
+            <details class="mini-cart-menu" id="mini-cart-menu">
+                <summary
+                    class="icon-action-btn {% if request.resolver_match.url_name == 'cart' %}is-active-cart{% endif %}"
+                    aria-label="Open mini cart" title="Shopping Cart">
+                    <i class="bi bi-bag" aria-hidden="true"></i>
+                    <span class="action-badge" id="cart-count-badge">2</span>
+                </summary>
+
+                <div class="mini-cart-dropdown" role="region" aria-label="Mini shopping cart">
+                    <div class="mini-cart-header">
+                        <span class="mini-cart-title">Shopping Bag</span>
+                        <span class="mini-cart-pill">2 items</span>
+                    </div>
+
+                    <div class="mini-cart-items">
+                        <div class="mini-cart-item">
+                            <div class="mini-cart-thumb">
+                                <img src="{% static 'images/sample-product.svg' %}" alt="Wireless Headphones">
+                            </div>
+                            <div class="mini-cart-info">
+                                <span class="mini-cart-cat">Electronics</span>
+                                <p class="mini-cart-name">Wireless Headphones</p>
+                                <div class="mini-cart-meta">
+                                    <span>Qty: 1</span>
+                                    <strong>₹1999.00</strong>
+                                </div>
+                            </div>
+                            <button type="button" class="mini-cart-remove" aria-label="Remove Wireless Headphones"
+                                title="Remove">
+                                <i class="bi bi-x-lg" aria-hidden="true"></i>
+                            </button>
+                        </div>
+
+                        <div class="mini-cart-item">
+                            <div class="mini-cart-thumb">
+                                <img src="{% static 'images/sample-product.svg' %}" alt="Ceramic Coffee Mug">
+                            </div>
+                            <div class="mini-cart-info">
+                                <span class="mini-cart-cat">Home &amp; Living</span>
+                                <p class="mini-cart-name">Ceramic Coffee Mug</p>
+                                <div class="mini-cart-meta">
+                                    <span>Qty: 1</span>
+                                    <strong>₹499.00</strong>
+                                </div>
+                            </div>
+                            <button type="button" class="mini-cart-remove" aria-label="Remove Ceramic Coffee Mug"
+                                title="Remove">
+                                <i class="bi bi-x-lg" aria-hidden="true"></i>
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="mini-cart-footer">
+                        <div class="mini-cart-subtotal">
+                            <span>Subtotal</span>
+                            <strong>₹2498.00</strong>
+                        </div>
+                        <a href="{% url 'cart' %}" class="btn-mini-view-cart">
+                            <span>View Cart</span>
+                            <i class="bi bi-arrow-right" aria-hidden="true"></i>
+                        </a>
+                    </div>
+                </div>
+            </details>
+        </div>
+    </div>
+
+    <!-- Mobile Navigation Drawer (CSS Toggle) -->
+    <label for="mobile-nav-toggle" class="mobile-nav-backdrop" aria-label="Close menu"></label>
+    <div class="mobile-nav-drawer">
+        <div class="mobile-nav-header">
+            <span class="mobile-nav-title">Menu</span>
+            <label for="mobile-nav-toggle" class="icon-action-btn" aria-label="Close navigation menu">
+                <i class="bi bi-x-lg" aria-hidden="true"></i>
+            </label>
+        </div>
+        <nav class="mobile-nav-links" aria-label="Mobile navigation">
+            <a href="{% if request.user.is_authenticated %}{% url 'dashboard' %}{% else %}{% url 'home' %}{% endif %}"
+                class="mobile-nav-item {% if request.resolver_match.url_name != 'cart' %}is-active{% endif %}">
+                <i class="bi bi-house" aria-hidden="true"></i>
+                <span>Home</span>
+            </a>
+            <a href="{% if request.user.is_authenticated %}{% url 'dashboard' %}{% else %}{% url 'home' %}{% endif %}#catalog-section"
+                class="mobile-nav-item">
+                <i class="bi bi-bag-check" aria-hidden="true"></i>
+                <span>Shop All Products</span>
+            </a>
+            <a href="{% url 'cart' %}"
+                class="mobile-nav-item {% if request.resolver_match.url_name == 'cart' %}is-active{% endif %}">
+                <i class="bi bi-bag" aria-hidden="true"></i>
+                <span>Shopping Cart (2)</span>
+            </a>
+            {% if request.user.is_authenticated %}
+            <a href="#account-modal" class="mobile-nav-item">
+                <i class="bi bi-person-circle" aria-hidden="true"></i>
+                <span>Account Details</span>
+            </a>
+            <a href="{% url 'logout' %}" class="mobile-nav-item">
+                <i class="bi bi-box-arrow-right" aria-hidden="true"></i>
+                <span>Sign Out</span>
+            </a>
+            {% else %}
+            <a href="{% url 'login' %}" class="mobile-nav-item">
+                <i class="bi bi-box-arrow-in-right" aria-hidden="true"></i>
+                <span>Sign In / Register</span>
+            </a>
+            {% endif %}
+        </nav>
+    </div>
+</header>

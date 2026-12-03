@@ -1,0 +1,32 @@
+# Environment variables & secrets
+.env
+.env.*
+!.env.example
+
+# Virtual environments
+.venv/
+venv/
+env/
+
+# Python bytecode & caches
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.pyrefly/
+
+# Databases, logs & local media/static build outputs
+*.sqlite3
+*.sqlite3-journal
+*.log
+local_settings.py
+staticfiles/
+media/
+
+# IDE & OS files
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

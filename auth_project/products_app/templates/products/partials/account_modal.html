@@ -1,0 +1,53 @@
+{% if request.user.is_authenticated %}
+<!-- Pure CSS :target Account Details Modal -->
+<div id="account-modal" class="account-modal-backdrop" role="dialog" aria-modal="true"
+    aria-labelledby="account-modal-title">
+    <div class="account-modal">
+        <div class="account-modal-header">
+            <div class="account-modal-identity">
+                <span class="account-modal-avatar">{{ request.user.display_name|slice:":2"|upper }}</span>
+                <div>
+                    <span class="account-verified-badge">
+                        <i class="bi bi-patch-check-fill" aria-hidden="true"></i>
+                        Verified Account
+                    </span>
+                    <h2 id="account-modal-title" class="account-modal-title">{{ request.user.display_name }}</h2>
+                </div>
+            </div>
+            <a href="#" class="icon-action-btn" aria-label="Close account details">
+                <i class="bi bi-x-lg" aria-hidden="true"></i>
+            </a>
+        </div>
+
+        <div class="account-modal-grid">
+            <div class="account-detail-tile">
+                <span class="account-detail-label"><i class="bi bi-person" aria-hidden="true"></i> Full Name</span>
+                <span class="account-detail-value">{{ request.user.display_name }}</span>
+            </div>
+            <div class="account-detail-tile">
+                <span class="account-detail-label"><i class="bi bi-envelope" aria-hidden="true"></i> Email</span>
+                <span class="account-detail-value">{{ request.user.email|default:"—" }}</span>
+            </div>
+            <div class="account-detail-tile">
+                <span class="account-detail-label"><i class="bi bi-telephone" aria-hidden="true"></i> Phone</span>
+                <span class="account-detail-value">{{ request.user.display_phone }}</span>
+            </div>
+        </div>
+
+        <div class="account-modal-footer">
+            <a href="{% url 'logout' %}" class="btn-secondary-store">
+                <i class="bi bi-box-arrow-right" aria-hidden="true"></i>
+                <span>Logout</span>
+            </a>
+            <form method="POST" action="{% url 'delete_account' %}"
+                onsubmit="return confirm('Are you sure you want to delete your account?');">
+                {% csrf_token %}
+                <button type="submit" class="btn-danger-store">
+                    <i class="bi bi-trash" aria-hidden="true"></i>
+                    <span>Delete Account</span>
+                </button>
+            </form>
+        </div>
+    </div>
+</div>
+{% endif %}

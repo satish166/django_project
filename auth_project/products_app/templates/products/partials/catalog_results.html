@@ -1,0 +1,137 @@
+{% load static %}
+<div id="catalog-results"
+    data-filtered-count="{{ filtered_products_count }}"
+    data-results-text="Showing {{ filtered_products_count }} {% if filtered_products_count == 1 %}product{% else %}products{% endif %}">
+
+    <div id="product-grid" class="product-grid" {% if not products %}hidden{% endif %}>
+        {% for product in products %}
+        <article class="product-card" data-category="{{ product.category.slug }}"
+            data-price="{{ product.price }}" data-stock="{{ product.stock }}" data-id="{{ product.id }}">
+
+            <div class="product-card-media">
+                <a href="{% url 'product-detail-page' product.id %}" class="product-card-media-link">
+                    {% if product.image %}
+                    <img class="product-card-img" src="{{ product.image }}" alt="{{ product.name }}">
+                    {% else %}
+                    <img class="product-card-img" src="{% static 'images/sample-product.svg' %}"
+                        alt="{{ product.name }}">
+                    {% endif %}
+                </a>
+                {% if product.stock > 0 %}
+                <span class="stock-badge stock-badge-in">In Stock</span>
+                {% else %}
+                <span class="stock-badge stock-badge-out">Out of Stock</span>
+                {% endif %}
+                <button type="button" class="wishlist-card-btn"
+                    aria-label="Add {{ product.name }} to wishlist">
+                    <i class="bi bi-heart" aria-hidden="true"></i>
+                </button>
+            </div>
+
+            <div class="product-card-body">
+                <div class="product-card-meta">
+                    <button type="button" class="product-category-btn" data-category="{{ product.category.slug }}">
+                        {{ product.category.name }}
+                    </button>
+                    <span class="product-stock-count">{{ product.stock }} in stock</span>
+                </div>
+
+                <h3 class="product-card-title">
+                    <a href="{% url 'product-detail-page' product.id %}">{{ product.name }}</a>
+                </h3>
+                <p class="product-card-desc">
+                    {{ product.description }}
+                </p>
+
+                <div class="product-card-price-row">
+                    <span class="product-price">₹{{ product.price }}</span>
+                </div>
+
+                <div class="product-card-actions">
+                    <form method="POST" action="{% url 'add-to-cart' product.id %}">
+                        {% csrf_token %}
+                        <button type="submit" class="btn-add-cart" {% if product.stock <= 0 %}disabled{% endif %}>
+                            <i class="bi bi-bag-plus" aria-hidden="true"></i>
+                            <span>{% if product.stock > 0 %}Add to Cart{% else %}Unavailable{% endif %}</span>
+                        </button>
+                    </form>
+                    <a href="{% url 'product-detail-page' product.id %}" class="btn-view-details">
+                        View Details
+                    </a>
+                </div>
+            </div>
+        </article>
+        {% endfor %}
+    </div>
+
+    <div id="empty-state" class="catalog-state-card" role="status" aria-live="polite" {% if products %}hidden{% endif %}>
+        <div class="state-icon state-icon-empty" aria-hidden="true">
+            <i class="bi bi-search"></i>
+        </div>
+        <h3 class="state-title">No matching products found</h3>
+        <p class="state-description">
+            {% if has_active_filters %}
+            No products match your current filters or search. Try adjusting your criteria or resetting all filters.
+            {% else %}
+            There are currently no products available in the catalog.
+            {% endif %}
+        </p>
+        <div class="state-actions" {% if not has_active_filters %}hidden{% endif %}>
+            <button type="button" id="reset-filters-btn" class="btn-primary-store">
+                <i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i>
+                <span>Reset Filters</span>
+            </button>
+        </div>
+    </div>
+
+    <nav id="pagination-nav" class="pagination-nav" aria-label="Product catalog pagination"
+        {% if page_obj.paginator.count == 0 %}hidden{% endif %}>
+
+        <span class="pagination-meta" id="pagination-meta">
+            {% if page_obj.paginator.count > 0 %}
+            Showing {{ page_obj.start_index }}–{{ page_obj.end_index }} of {{ page_obj.paginator.count }} products · Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }}
+            {% else %}
+            Showing 0 of 0 products · Page 1 of 1
+            {% endif %}
+        </span>
+
+        <div class="pagination-controls" id="pagination-controls">
+            {% if page_obj.has_previous %}
+            <a href="?{% if base_query %}{{ base_query }}&amp;{% endif %}page={{ page_obj.previous_page_number }}#catalog-section"
+                class="page-btn" id="prev-page" data-page="{{ page_obj.previous_page_number }}" aria-label="Previous page">
+                <i class="bi bi-chevron-left" aria-hidden="true"></i>
+                <span>Prev</span>
+            </a>
+            {% else %}
+            <button type="button" class="page-btn" id="prev-page" disabled aria-label="Previous page">
+                <i class="bi bi-chevron-left" aria-hidden="true"></i>
+                <span>Prev</span>
+            </button>
+            {% endif %}
+
+            {% for page_item in page_range %}
+                {% if page_item == page_obj.paginator.ELLIPSIS %}
+                <span class="page-ellipsis" aria-hidden="true">{{ page_item }}</span>
+                {% elif page_item == page_obj.number %}
+                <span class="page-btn is-active" aria-current="page" data-page="{{ page_item }}">{{ page_item }}</span>
+                {% else %}
+                <a href="?{% if base_query %}{{ base_query }}&amp;{% endif %}page={{ page_item }}#catalog-section"
+                    class="page-btn" data-page="{{ page_item }}" aria-label="Page {{ page_item }}">{{ page_item }}</a>
+                {% endif %}
+            {% endfor %}
+
+            {% if page_obj.has_next %}
+            <a href="?{% if base_query %}{{ base_query }}&amp;{% endif %}page={{ page_obj.next_page_number }}#catalog-section"
+                class="page-btn" id="next-page" data-page="{{ page_obj.next_page_number }}" aria-label="Next page">
+                <span>Next</span>
+                <i class="bi bi-chevron-right" aria-hidden="true"></i>
+            </a>
+            {% else %}
+            <button type="button" class="page-btn" id="next-page" disabled aria-label="Next page">
+                <span>Next</span>
+                <i class="bi bi-chevron-right" aria-hidden="true"></i>
+            </button>
+            {% endif %}
+        </div>
+    </nav>
+</div>

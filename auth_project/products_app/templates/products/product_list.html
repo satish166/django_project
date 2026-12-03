@@ -1,0 +1,259 @@
+{% extends 'products/base_store.html' %}
+{% load static %}
+
+{% block title %}Shop Products | Verve Store{% endblock %}
+
+{% block body %}
+<div id="plp-app" class="store-app">
+    <input type="checkbox" id="mobile-nav-toggle" class="drawer-toggle" aria-hidden="true">
+    <input type="checkbox" id="mobile-filter-toggle" class="drawer-toggle" aria-hidden="true">
+
+    {% include 'products/partials/store_header.html' %}
+
+    <!-- Hero Banner -->
+    <section class="hero-section" aria-labelledby="hero-heading">
+        <div class="container hero-grid">
+            <div class="hero-content">
+                {% block hero_eyebrow %}
+                <span class="hero-eyebrow">
+                    <span class="eyebrow-dot" aria-hidden="true"></span>
+                    {% if request.user.is_authenticated %}
+                    Welcome back, {{ request.user.display_name }}
+                    {% else %}
+                    Curated Marketplace
+                    {% endif %}
+                </span>
+                {% endblock %}
+                <h1 id="hero-heading" class="hero-title">Discover Products You'll Love</h1>
+                <p class="hero-description">
+                    Explore thoughtfully selected everyday essentials, refined modern design, and dependable quality
+                    crafted for your routine.
+                </p>
+                <div class="hero-cta-row">
+                    <a href="#catalog-section" class="btn-primary-store">
+                        <span>Shop Now</span>
+                        <i class="bi bi-arrow-right" aria-hidden="true"></i>
+                    </a>
+                    <a href="#catalog-filters" class="btn-secondary-store">
+                        <span>Browse Categories</span>
+                    </a>
+                </div>
+                <ul class="hero-highlights" aria-label="Store highlights">
+                    <li><i class="bi bi-check2-circle" aria-hidden="true"></i> Curated quality</li>
+                    <li><i class="bi bi-shield-check" aria-hidden="true"></i> Verified products</li>
+                    <li><i class="bi bi-sliders2" aria-hidden="true"></i> Clean layout</li>
+                </ul>
+            </div>
+
+            <div class="hero-showcase" aria-hidden="true">
+                <div class="showcase-card showcase-card-main">
+                    <div class="showcase-card-top">
+                        <span class="showcase-badge">Featured Catalog</span>
+                        <span class="showcase-stat-pill">Featured Pick</span>
+                    </div>
+                    <div class="showcase-visual-grid">
+                        <div class="showcase-tile">
+                            <div class="showcase-tile-icon"><i class="bi bi-grid-1x2"></i></div>
+                            <span class="showcase-tile-label">Categories</span>
+                            <strong class="showcase-tile-value">{{ categories_count }}</strong>
+                        </div>
+                        <div class="showcase-tile">
+                            <div class="showcase-tile-icon"><i class="bi bi-box-seam"></i></div>
+                            <span class="showcase-tile-label">Products</span>
+                            <strong class="showcase-tile-value">{{ total_products_count }}</strong>
+                        </div>
+                        <div class="showcase-tile showcase-tile-wide">
+                            <div class="showcase-tile-icon"><i class="bi bi-stars"></i></div>
+                            <div>
+                                <span class="showcase-tile-label">Modern Storefront</span>
+                                <strong class="showcase-tile-sub">Clean UI ready for full catalog expansion</strong>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Main Product Listing Section (Static UI) -->
+    <main id="catalog-section" class="catalog-section">
+        <div class="container catalog-layout">
+            <!-- Mobile Filter Backdrop -->
+            <label for="mobile-filter-toggle" class="filter-backdrop" aria-label="Close filters"></label>
+
+            <!-- Static Sidebar Filters -->
+            <aside class="filter-sidebar" id="catalog-filters" aria-label="Product filters">
+                <div class="filter-sidebar-header">
+                    <div class="filter-sidebar-title-group">
+                        <i class="bi bi-funnel" aria-hidden="true"></i>
+                        <h2 class="filter-sidebar-title">Filters</h2>
+                    </div>
+                    <div class="filter-sidebar-actions">
+                        <a href="#catalog-section" class="text-action-btn" id="clear-all-filters">Clear All</a>
+                        <label for="mobile-filter-toggle" class="icon-action-btn mobile-only-btn"
+                            aria-label="Close filters">
+                            <i class="bi bi-x-lg" aria-hidden="true"></i>
+                        </label>
+                    </div>
+                </div>
+
+                <!-- Category Filter Group -->
+                <div class="filter-group">
+                    <h3 class="filter-group-title">Category</h3>
+                    <div class="category-filter-list" role="radiogroup" aria-label="Filter by category">
+
+                        <button type="button"
+                            class="category-option {% if selected_category == 'all' %}is-active{% endif %}"
+                            role="radio" aria-checked="{% if selected_category == 'all' %}true{% else %}false{% endif %}"
+                            data-category="all">
+                            <span>All Categories</span>
+                            <span class="category-count">{{ total_products_count }}</span>
+                        </button>
+                        {% for category in categories %}
+                        <button type="button"
+                            class="category-option {% if selected_category == category.slug %}is-active{% endif %}"
+                            role="radio"
+                            aria-checked="{% if selected_category == category.slug %}true{% else %}false{% endif %}"
+                            data-category="{{ category.slug }}">
+                            <span>{{ category.name }}</span>
+                            <span class="category-count">{{ category.active_product_count }}</span>
+                        </button>
+                        {% endfor %}
+                    </div>
+                </div>
+
+                <!-- Price Range Filter Group -->
+                <div class="filter-group">
+                    <h3 class="filter-group-title">Price Range</h3>
+                    <div class="price-filter-form">
+                        <div class="price-inputs-row">
+                            <div class="price-input-box">
+                                <label for="price-min-input" class="price-input-label">Min</label>
+                                <div class="price-input-wrap">
+                                    <span class="currency-prefix" aria-hidden="true">₹</span>
+                                    <input type="number" id="price-min-input" class="price-input" min="0" step="0.01"
+                                        placeholder="0" value="{{ min_price_value }}">
+                                </div>
+                            </div>
+                            <span class="price-range-sep" aria-hidden="true">–</span>
+                            <div class="price-input-box">
+                                <label for="price-max-input" class="price-input-label">Max</label>
+                                <div class="price-input-wrap">
+                                    <span class="currency-prefix" aria-hidden="true">₹</span>
+                                    <input type="number" id="price-max-input" class="price-input" min="0" step="0.01"
+                                        placeholder="Any" value="{{ max_price_value }}">
+                                </div>
+                            </div>
+                        </div>
+                        <p class="price-filter-error" id="price-filter-error" role="alert" hidden></p>
+                        <button type="button" class="btn-filter-apply">Apply Price</button>
+                    </div>
+
+                    <div class="price-presets" role="group" aria-label="Quick price ranges">
+                        <button type="button"
+                            class="price-preset-chip {% if active_price_preset == 'any' %}is-active{% endif %}"
+                            data-preset="any" data-min="" data-max="">Any</button>
+                        <button type="button"
+                            class="price-preset-chip {% if active_price_preset == 'under_500' %}is-active{% endif %}"
+                            data-preset="under_500" data-min="" data-max="499.99">Under ₹500</button>
+                        <button type="button"
+                            class="price-preset-chip {% if active_price_preset == '500_999' %}is-active{% endif %}"
+                            data-preset="500_999" data-min="500" data-max="999.99">₹500 – ₹999</button>
+                        <button type="button"
+                            class="price-preset-chip {% if active_price_preset == '1000_plus' %}is-active{% endif %}"
+                            data-preset="1000_plus" data-min="1000" data-max="">₹1000+</button>
+                    </div>
+                </div>
+
+                <!-- Availability Filter Group -->
+                <div class="filter-group filter-group-last">
+                    <h3 class="filter-group-title">Availability</h3>
+                    <div class="availability-options" role="radiogroup" aria-label="Filter by availability">
+                        <label class="radio-option">
+                            <input type="radio" name="availability" value="all" {% if availability == 'all' %}checked{% endif %}>
+                            <span class="radio-custom" aria-hidden="true"></span>
+                            <span class="radio-label-text">All Items</span>
+                        </label>
+                        <label class="radio-option">
+                            <input type="radio" name="availability" value="in_stock" {% if availability == 'in_stock' %}checked{% endif %}>
+                            <span class="radio-custom" aria-hidden="true"></span>
+                            <span class="radio-label-text">In Stock Only</span>
+                        </label>
+                        <label class="radio-option">
+                            <input type="radio" name="availability" value="out_of_stock" {% if availability == 'out_of_stock' %}checked{% endif %}>
+                            <span class="radio-custom" aria-hidden="true"></span>
+                            <span class="radio-label-text">Out of Stock</span>
+                        </label>
+                    </div>
+                </div>
+
+                <!-- Mobile Drawer Close Footer -->
+                <div class="filter-drawer-footer">
+                    <label for="mobile-filter-toggle" class="btn-primary-store w-full">
+                        View Results
+                    </label>
+                </div>
+            </aside>
+
+            <!-- Product Grid Column -->
+            <div class="catalog-main" id="catalog-main">
+                <!-- Catalog Toolbar -->
+                <div class="catalog-toolbar">
+                    <div class="toolbar-left">
+                        <label for="mobile-filter-toggle" class="btn-filter-trigger">
+                            <i class="bi bi-sliders2" aria-hidden="true"></i>
+                            <span>Filters</span>
+                        </label>
+
+                        <p class="results-summary" id="results-summary">
+                            Showing {{ filtered_products_count }} {% if filtered_products_count == 1 %}product{% else %}products{% endif %}
+                        </p>
+                    </div>
+
+                    <div class="toolbar-right">
+                        <label for="sort-select" class="sort-label">Sort by</label>
+                        <div class="select-wrap">
+                            <select id="sort-select" class="sort-select">
+                                <option value="default" {% if sort_by == 'default' %}selected{% endif %}>Featured</option>
+                                <option value="price_asc" {% if sort_by == 'price_asc' %}selected{% endif %}>Price: Low to High</option>
+                                <option value="price_desc" {% if sort_by == 'price_desc' %}selected{% endif %}>Price: High to Low</option>
+                                <option value="newest" {% if sort_by == 'newest' %}selected{% endif %}>Newest</option>
+                            </select>
+                            <i class="bi bi-chevron-down select-chevron" aria-hidden="true"></i>
+                        </div>
+                    </div>
+                </div>
+
+                {% include 'products/partials/catalog_results.html' %}
+
+            </div>
+        </div>
+    </main>
+
+    <!-- Minimal Footer -->
+    <footer class="site-footer">
+        <div class="container footer-inner">
+            <div class="footer-brand">
+                <span class="footer-brand-name">Verve Store</span>
+                <p class="footer-copy">Modern curated essentials built with Django.</p>
+            </div>
+            <div class="footer-links">
+                <a href="{% url 'home' %}">Home</a>
+                <a href="#catalog-section">Shop</a>
+                <a href="#catalog-filters">Categories</a>
+                {% if request.user.is_authenticated %}
+                <a href="{% url 'dashboard' %}">Dashboard</a>
+                {% else %}
+                <a href="{% url 'login' %}">Sign In</a>
+                {% endif %}
+            </div>
+        </div>
+    </footer>
+
+    {% include 'products/partials/account_modal.html' %}
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="{% static 'js/plp.js' %}" defer></script>
+{% endblock %}

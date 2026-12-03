@@ -1,0 +1,203 @@
+{% extends 'products/base_store.html' %}
+{% load static %}
+
+{% block title %}Shopping Cart | Verve Store{% endblock %}
+
+{% block body %}
+<div id="cart-app" class="store-app">
+    <input type="checkbox" id="mobile-nav-toggle" class="drawer-toggle" aria-hidden="true">
+
+    {% include 'products/partials/store_header.html' %}
+
+    <main class="cart-page">
+        <div class="container">
+            <!-- Breadcrumb & Cart Header -->
+            <div class="cart-page-header">
+                <div>
+                    <nav class="cart-breadcrumb" aria-label="Breadcrumb">
+                        <a
+                            href="{% if request.user.is_authenticated %}{% url 'dashboard' %}{% else %}{% url 'home' %}{% endif %}">Home</a>
+                        <span aria-hidden="true">/</span>
+                        <span>Shopping Cart</span>
+                    </nav>
+                    <div class="cart-title-row">
+                        <h1 class="cart-page-title">Your Shopping Cart</h1>
+                        <span class="cart-count-pill">2 items</span>
+                    </div>
+                </div>
+
+                <a href="{% if request.user.is_authenticated %}{% url 'dashboard' %}{% else %}{% url 'home' %}{% endif %}#catalog-section"
+                    class="btn-secondary-store">
+                    <i class="bi bi-arrow-left" aria-hidden="true"></i>
+                    <span>Continue Shopping</span>
+                </a>
+            </div>
+
+            <!-- Static Cart Layout (Ready for dynamic integration) -->
+            <div class="cart-layout">
+                <!-- Left Column: Static Cart Items -->
+                <section class="cart-items-section" aria-label="Cart items">
+                    <div class="cart-section-topbar">
+                        <h2 class="cart-section-heading">Bag Items (2)</h2>
+                        <button type="button" class="text-action-btn cart-clear-btn">
+                            <i class="bi bi-trash3" aria-hidden="true"></i>
+                            <span>Clear Cart</span>
+                        </button>
+                    </div>
+
+                    <div class="cart-items-list">
+                        <!-- Static Cart Item 1 -->
+                        <article class="cart-item-card">
+                            <div class="cart-item-media">
+                                <img src="{% static 'images/sample-product.svg' %}" alt="Wireless Headphones"
+                                    class="cart-item-img">
+                            </div>
+
+                            <div class="cart-item-details">
+                                <div class="cart-item-top">
+                                    <div>
+                                        <span class="cart-item-category">Electronics</span>
+                                        <h3 class="cart-item-title">Wireless Headphones</h3>
+                                    </div>
+                                    <span class="cart-item-line-price">₹1999.00</span>
+                                </div>
+
+                                <div class="cart-item-meta">
+                                    <span class="cart-unit-price">Unit price: ₹1999.00</span>
+                                    <span class="cart-stock-tag is-in">In Stock</span>
+                                </div>
+
+                                <div class="cart-item-controls">
+                                    <div class="qty-stepper" aria-label="Quantity for Wireless Headphones">
+                                        <button type="button" class="qty-btn" aria-label="Decrease quantity">
+                                            <i class="bi bi-dash" aria-hidden="true"></i>
+                                        </button>
+                                        <span class="qty-value">1</span>
+                                        <button type="button" class="qty-btn" aria-label="Increase quantity">
+                                            <i class="bi bi-plus" aria-hidden="true"></i>
+                                        </button>
+                                    </div>
+
+                                    <button type="button" class="cart-remove-btn">
+                                        <i class="bi bi-trash" aria-hidden="true"></i>
+                                        <span>Remove</span>
+                                    </button>
+                                </div>
+                            </div>
+                        </article>
+
+                        <!-- Static Cart Item 2 -->
+                        <article class="cart-item-card">
+                            <div class="cart-item-media">
+                                <img src="{% static 'images/sample-product.svg' %}" alt="Ceramic Coffee Mug"
+                                    class="cart-item-img">
+                            </div>
+
+                            <div class="cart-item-details">
+                                <div class="cart-item-top">
+                                    <div>
+                                        <span class="cart-item-category">Home &amp; Living</span>
+                                        <h3 class="cart-item-title">Ceramic Coffee Mug</h3>
+                                    </div>
+                                    <span class="cart-item-line-price">₹499.00</span>
+                                </div>
+
+                                <div class="cart-item-meta">
+                                    <span class="cart-unit-price">Unit price: ₹499.00</span>
+                                    <span class="cart-stock-tag is-in">In Stock</span>
+                                </div>
+
+                                <div class="cart-item-controls">
+                                    <div class="qty-stepper" aria-label="Quantity for Ceramic Coffee Mug">
+                                        <button type="button" class="qty-btn" aria-label="Decrease quantity">
+                                            <i class="bi bi-dash" aria-hidden="true"></i>
+                                        </button>
+                                        <span class="qty-value">1</span>
+                                        <button type="button" class="qty-btn" aria-label="Increase quantity">
+                                            <i class="bi bi-plus" aria-hidden="true"></i>
+                                        </button>
+                                    </div>
+
+                                    <button type="button" class="cart-remove-btn">
+                                        <i class="bi bi-trash" aria-hidden="true"></i>
+                                        <span>Remove</span>
+                                    </button>
+                                </div>
+                            </div>
+                        </article>
+                    </div>
+                </section>
+
+                <!-- Right Column: Static Order Summary -->
+                <aside class="cart-summary-card" aria-label="Order summary">
+                    <h2 class="cart-summary-title">Order Summary</h2>
+
+                    <div class="summary-rows">
+                        <div class="summary-row">
+                            <span>Subtotal (2 items)</span>
+                            <strong>₹2498.00</strong>
+                        </div>
+                        <div class="summary-row">
+                            <span>Shipping</span>
+                            <span class="summary-free">Free</span>
+                        </div>
+                        <div class="summary-row">
+                            <span>Estimated Tax</span>
+                            <span>Included</span>
+                        </div>
+                    </div>
+
+                    <div class="summary-promo-box">
+                        <label for="promo-code-input" class="summary-promo-label">Promo Code</label>
+                        <div class="summary-promo-row">
+                            <input type="text" id="promo-code-input" class="promo-input"
+                                placeholder="Enter coupon code">
+                            <button type="button" class="btn-promo-apply">Apply</button>
+                        </div>
+                    </div>
+
+                    <div class="summary-total-row">
+                        <span>Estimated Total</span>
+                        <strong>₹2498.00</strong>
+                    </div>
+
+                    <button type="button" class="btn-checkout-primary">
+                        <span>Proceed to Checkout</span>
+                        <i class="bi bi-arrow-right" aria-hidden="true"></i>
+                    </button>
+
+                    <ul class="summary-trust-list">
+                        <li><i class="bi bi-shield-check" aria-hidden="true"></i> Safe &amp; secure payments</li>
+                        <li><i class="bi bi-arrow-repeat" aria-hidden="true"></i> 7-day easy returns</li>
+                        <li><i class="bi bi-truck" aria-hidden="true"></i> Free standard delivery</li>
+                    </ul>
+                </aside>
+            </div>
+        </div>
+    </main>
+
+    <!-- Minimal Footer -->
+    <footer class="site-footer">
+        <div class="container footer-inner">
+            <div class="footer-brand">
+                <span class="footer-brand-name">Verve Store</span>
+                <p class="footer-copy">Modern curated essentials built with Django.</p>
+            </div>
+            <div class="footer-links">
+                <a
+                    href="{% if request.user.is_authenticated %}{% url 'dashboard' %}{% else %}{% url 'home' %}{% endif %}">Home</a>
+                <a
+                    href="{% if request.user.is_authenticated %}{% url 'dashboard' %}{% else %}{% url 'home' %}{% endif %}#catalog-section">Shop</a>
+                <a href="{% url 'cart' %}">Cart</a>
+                {% if request.user.is_authenticated %}
+                <a href="#account-modal">Account</a>
+                {% else %}
+                <a href="{% url 'login' %}">Sign In</a>
+                {% endif %}
+            </div>
+        </div>
+    </footer>
+
+    {% include 'products/partials/account_modal.html' %}
+</div>
+{% endblock %}
