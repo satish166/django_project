@@ -250,3 +250,19 @@ class HeaderCartAndPdpTests(TestCase):
         add_res = self.client.post(reverse('add-to-cart', args=[self.product.id]))
         self.assertEqual(add_res.status_code, 302)
         self.assertIn(reverse('login'), add_res['Location'])
+
+    def test_database_url_parser_and_whitenoise_settings(self):
+        from django.conf import settings as django_settings
+        from auth_project.settings import _database_from_url
+
+        parsed = _database_from_url(
+            'postgresql://neondb_owner:p%40ss@ep-test.aws.neon.tech:5432/neondb?sslmode=require'
+        )
+        self.assertEqual(parsed['ENGINE'], 'django.db.backends.postgresql')
+        self.assertEqual(parsed['NAME'], 'neondb')
+        self.assertEqual(parsed['USER'], 'neondb_owner')
+        self.assertEqual(parsed['PASSWORD'], 'p@ss')
+        self.assertEqual(parsed['HOST'], 'ep-test.aws.neon.tech')
+        self.assertEqual(parsed['PORT'], '5432')
+        self.assertEqual(parsed['OPTIONS'], {'sslmode': 'require'})
+        self.assertIn('whitenoise.middleware.WhiteNoiseMiddleware', django_settings.MIDDLEWARE)
