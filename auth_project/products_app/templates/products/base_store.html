@@ -22,15 +22,27 @@
     data-auth="{% if request.user.is_authenticated %}1{% else %}0{% endif %}"
     data-login-url="{% url 'login' %}">
     {% block body %}{% endblock %}
+    <div id="toast-region" class="toast-region" aria-live="polite" aria-atomic="true">
+        {% if messages %}
+        {% for message in messages %}
+        <div class="store-toast js-server-toast" role="status">
+            <i class="bi {% if 'error' in message.tags %}bi-exclamation-circle{% else %}bi-check-circle{% endif %}" aria-hidden="true"></i>
+            <span>{{ message }}</span>
+        </div>
+        {% endfor %}
+        {% endif %}
+    </div>
     <script>
         (function () {
-            var menus = document.querySelectorAll('.site-header details.nav-dropdown, .site-header details.profile-menu, .site-header details.mini-cart-menu');
-            var miniCart = document.getElementById('mini-cart-menu');
-            var isAuthenticated = document.body.dataset.auth === '1';
-            var loginUrl = document.body.dataset.loginUrl || '/auth/login/';
+            var toastRegion = document.getElementById('toast-region');
+            var menuSelector = '.site-header details.nav-dropdown, .site-header details.profile-menu, .site-header details.mini-cart-menu';
+
+            function getMenus() {
+                return document.querySelectorAll(menuSelector);
+            }
 
             function closeAllMenus(exceptMenu) {
-                menus.forEach(function (menu) {
+                getMenus().forEach(function (menu) {
                     if (menu !== exceptMenu) {
                         menu.removeAttribute('open');
                     }
@@ -38,28 +50,103 @@
             }
 
             function openMiniCart() {
+                var miniCart = document.getElementById('mini-cart-menu');
                 if (!miniCart) return;
                 closeAllMenus(miniCart);
                 miniCart.setAttribute('open', '');
             }
 
+            function showToast(text, isError) {
+                if (!toastRegion || !text) return;
+                var toast = document.createElement('div');
+                toast.className = 'store-toast';
+                toast.setAttribute('role', 'status');
+                var icon = document.createElement('i');
+                icon.className = isError ? 'bi bi-exclamation-circle' : 'bi bi-check-circle';
+                icon.setAttribute('aria-hidden', 'true');
+                var label = document.createElement('span');
+                label.textContent = text;
+                toast.appendChild(icon);
+                toast.appendChild(label);
+                toastRegion.appendChild(toast);
+                setTimeout(function () {
+                    toast.remove();
+                }, 3500);
+            }
+
+            window.showStoreToast = showToast;
+
+            document.querySelectorAll('.js-server-toast').forEach(function (el) {
+                setTimeout(function () {
+                    el.remove();
+                }, 3500);
+            });
+
+            function updateCartUI(data, shouldOpenMiniCart) {
+                var wrapper = document.getElementById('mini-cart-wrapper');
+                if (wrapper && data.mini_cart_html) {
+                    wrapper.innerHTML = data.mini_cart_html;
+                }
+                if (typeof data.cart_count === 'number') {
+                    document.querySelectorAll('.js-nav-cart-label').forEach(function (el) {
+                        el.textContent = 'Shopping Cart (' + data.cart_count + ')';
+                    });
+                }
+                if (shouldOpenMiniCart) {
+                    openMiniCart();
+                }
+            }
+
             document.addEventListener('click', function (event) {
-                menus.forEach(function (menu) {
+                getMenus().forEach(function (menu) {
                     if (menu.open && !menu.contains(event.target)) {
                         menu.removeAttribute('open');
                     }
                 });
             }, true);
 
-            document.addEventListener('submit', function (event) {
+            document.addEventListener('submit', async function (event) {
                 var addForm = event.target.closest('form[action*="/cart/add/"]');
-                if (!addForm) return;
+                var miniRemoveForm = event.target.closest('form.js-mini-cart-remove-form');
+                var targetForm = addForm || miniRemoveForm;
+                if (!targetForm) return;
+
                 event.preventDefault();
-                if (!isAuthenticated) {
-                    window.location.href = loginUrl;
-                    return;
+                var submitBtn = targetForm.querySelector('button[type="submit"]');
+                if (submitBtn) submitBtn.disabled = true;
+
+                try {
+                    var response = await fetch(targetForm.action, {
+                        method: 'POST',
+                        body: new FormData(targetForm),
+                        headers: { 'X-Requested-With': 'XMLHttpRequest' },
+                        credentials: 'same-origin'
+                    });
+                    var data = await response.json();
+
+                    if (!response.ok) {
+                        showToast(data.error || data.message || 'Could not update cart.', true);
+                        return;
+                    }
+
+                    updateCartUI(data, true);
+                    showToast(data.message || 'Cart updated.');
+
+                    if (addForm && submitBtn) {
+                        var labelSpan = submitBtn.querySelector('span');
+                        var originalText = labelSpan ? labelSpan.textContent : '';
+                        submitBtn.classList.add('is-added');
+                        if (labelSpan) labelSpan.textContent = 'Added';
+                        setTimeout(function () {
+                            submitBtn.classList.remove('is-added');
+                            if (labelSpan) labelSpan.textContent = originalText;
+                        }, 1200);
+                    }
+                } catch (err) {
+                    targetForm.submit();
+                } finally {
+                    if (submitBtn) submitBtn.disabled = false;
                 }
-                openMiniCart();
             });
 
             document.addEventListener('keydown', function (event) {

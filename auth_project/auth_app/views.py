@@ -1,3 +1,4 @@
+import logging
 import random
 from datetime import timedelta
 
@@ -12,6 +13,8 @@ from django.utils import timezone
 from .forms import RegisterForm
 from .models import EmailOTP, UserProfile
 from products_app.views import render_plp_response
+
+logger = logging.getLogger(__name__)
 
 
 def send_otp(email):
@@ -61,6 +64,7 @@ def register_view(request):
             try:
                 send_otp(user.email)
             except Exception:
+                logger.exception('Failed to send registration OTP email.')
                 user.delete()
                 form.add_error(None, 'Unable to send OTP. Please try again.')
                 return render(request, 'auth/register.html', {'form': form})
@@ -133,6 +137,7 @@ def resend_otp_view(request):
     except User.DoesNotExist:
         return redirect('register')
     except Exception:
+        logger.exception('Failed to resend OTP email.')
         return render(request, 'auth/verify_otp.html',
                       {'error': 'Unable to resend OTP. Try again.'})
 

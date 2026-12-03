@@ -19,8 +19,11 @@ from django.urls import include, path
 from products_app.views import (
     add_to_cart,
     cart_view,
+    clear_cart,
     product_detail_view,
     product_list_view,
+    remove_from_cart,
+    update_cart_item,
 )
 
 urlpatterns = [
@@ -34,4 +37,7 @@ urlpatterns = [
     path('products/<int:pk>/', product_detail_view, name='product-detail-page'),
     path('cart/', cart_view, name='cart'),
     path('cart/add/<int:product_id>/', add_to_cart, name='add-to-cart'),
+    path('cart/update/<int:item_id>/', update_cart_item, name='update-cart-item'),
+    path('cart/remove/<int:item_id>/', remove_from_cart, name='remove-from-cart'),
+    path('cart/clear/', clear_cart, name='clear-cart'),
 ]

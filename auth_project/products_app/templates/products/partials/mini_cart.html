@@ -1,0 +1,69 @@
+{% load static %}
+<details class="mini-cart-menu" id="mini-cart-menu">
+    <summary
+        class="icon-action-btn {% if request.resolver_match.url_name == 'cart' %}is-active-cart{% endif %}"
+        aria-label="Open mini cart" title="Shopping Cart">
+        <i class="bi bi-bag" aria-hidden="true"></i>
+        <span class="action-badge" id="cart-count-badge" {% if not cart_count %}hidden{% endif %}>{{ cart_count|default:0 }}</span>
+    </summary>
+
+    <div class="mini-cart-dropdown" role="region" aria-label="Mini shopping cart">
+        <div class="mini-cart-header">
+            <span class="mini-cart-title">Shopping Bag</span>
+            <span class="mini-cart-pill">{{ cart_count|default:0 }} item{% if cart_count != 1 %}s{% endif %}</span>
+        </div>
+
+        {% if cart_items %}
+        <div class="mini-cart-items">
+            {% for item in cart_items %}
+            <div class="mini-cart-item">
+                <div class="mini-cart-thumb">
+                    {% if item.product.image %}
+                    <img src="{{ item.product.image }}" alt="{{ item.product.name }}">
+                    {% else %}
+                    <img src="{% static 'images/sample-product.svg' %}" alt="{{ item.product.name }}">
+                    {% endif %}
+                </div>
+                <div class="mini-cart-info">
+                    <span class="mini-cart-cat">{{ item.product.category.name }}</span>
+                    <a href="{% url 'product-detail-page' item.product.id %}" class="mini-cart-name-link">
+                        <p class="mini-cart-name">{{ item.product.name }}</p>
+                    </a>
+                    <div class="mini-cart-meta">
+                        <span>Qty: {{ item.quantity }}</span>
+                        <strong>₹{{ item.line_total|floatformat:2 }}</strong>
+                    </div>
+                </div>
+                <form method="POST" action="{% url 'remove-from-cart' item.item_id %}" class="js-mini-cart-remove-form">
+                    {% csrf_token %}
+                    <button type="submit" class="mini-cart-remove" aria-label="Remove {{ item.product.name }}"
+                        title="Remove">
+                        <i class="bi bi-x-lg" aria-hidden="true"></i>
+                    </button>
+                </form>
+            </div>
+            {% endfor %}
+        </div>
+
+        <div class="mini-cart-footer">
+            <div class="mini-cart-subtotal">
+                <span>Subtotal</span>
+                <strong>₹{{ cart_subtotal|floatformat:2 }}</strong>
+            </div>
+            <a href="{% url 'cart' %}" class="btn-mini-view-cart">
+                <span>View Cart</span>
+                <i class="bi bi-arrow-right" aria-hidden="true"></i>
+            </a>
+        </div>
+        {% else %}
+        <div class="mini-cart-empty">
+            <p class="mini-cart-empty-text">Your shopping bag is empty.</p>
+            <a href="{% if request.user.is_authenticated %}{% url 'dashboard' %}{% else %}{% url 'home' %}{% endif %}#catalog-section"
+                class="btn-mini-view-cart">
+                <span>Browse Products</span>
+                <i class="bi bi-arrow-right" aria-hidden="true"></i>
+            </a>
+        </div>
+        {% endif %}
+    </div>
+</details>

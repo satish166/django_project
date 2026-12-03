@@ -1,9 +1,10 @@
 from decimal import Decimal
 
+from django.contrib.auth import get_user_model
 from django.test import TestCase
 from django.urls import reverse
 
-from .models import Category, Product
+from .models import CartItem, Category, Product
 from .services import create_or_update_product, get_or_create_category, import_local_products
 from .views import PLP_PAGE_SIZE
 
@@ -242,14 +243,73 @@ class HeaderCartAndPdpTests(TestCase):
         static_pdp_res = self.client.get(reverse('product-detail-static'))
         self.assertEqual(static_pdp_res.status_code, 200)
 
-    def test_static_cart_view_and_add_to_cart_redirect(self):
-        cart_res = self.client.get(reverse('cart'))
-        self.assertEqual(cart_res.status_code, 200)
-        self.assertContains(cart_res, 'Static Cart Layout')
+    def test_guest_and_authenticated_cart_lifecycle(self):
+        # Empty cart initially
+        empty_res = self.client.get(reverse('cart'))
+        self.assertEqual(empty_res.status_code, 200)
+        self.assertContains(empty_res, 'Your shopping cart is empty')
 
-        add_res = self.client.post(reverse('add-to-cart', args=[self.product.id]))
-        self.assertEqual(add_res.status_code, 302)
-        self.assertIn(reverse('login'), add_res['Location'])
+        # Guest adds product via AJAX
+        add_ajax = self.client.post(
+            reverse('add-to-cart', args=[self.product.id]),
+            HTTP_X_REQUESTED_WITH='XMLHttpRequest',
+        )
+        self.assertEqual(add_ajax.status_code, 200)
+        payload = add_ajax.json()
+        self.assertEqual(payload['cart_count'], 1)
+        self.assertEqual(payload['cart_subtotal'], '2499.00')
+        self.assertIn('Mechanical Keyboard', payload['mini_cart_html'])
+
+        # Guest cart page shows item and supports increment & decrement
+        cart_res = self.client.get(reverse('cart'))
+        self.assertContains(cart_res, 'Mechanical Keyboard')
+        self.assertContains(cart_res, '₹2499.00')
+
+        inc_res = self.client.post(
+            reverse('update-cart-item', args=[self.product.id]),
+            {'action': 'increment'},
+        )
+        self.assertEqual(inc_res.status_code, 302)
+        self.assertEqual(self.client.get(reverse('cart')).context['cart_count'], 2)
+
+        # Logging in merges guest session cart into DB CartItem
+        User = get_user_model()
+        user = User.objects.create_user(
+            username='buyer@example.com',
+            email='buyer@example.com',
+            password='StrongPassword123!',
+            is_active=True,
+        )
+        self.client.force_login(user)
+
+        merged_item = CartItem.objects.get(user=user, product=self.product)
+        self.assertEqual(merged_item.quantity, 2)
+
+        # Increment up to stock=3, then clamp on over-stock increment
+        self.client.post(
+            reverse('update-cart-item', args=[merged_item.id]),
+            {'action': 'increment'},
+        )
+        merged_item.refresh_from_db()
+        self.assertEqual(merged_item.quantity, 3)
+
+        over_res = self.client.post(
+            reverse('update-cart-item', args=[merged_item.id]),
+            {'action': 'increment'},
+            HTTP_X_REQUESTED_WITH='XMLHttpRequest',
+        )
+        self.assertEqual(over_res.status_code, 400)
+        self.assertIn('Only 3 unit(s)', over_res.json()['error'])
+
+        # Remove item and clear cart
+        self.client.post(reverse('remove-from-cart', args=[merged_item.id]))
+        self.assertFalse(CartItem.objects.filter(user=user).exists())
+
+        self.client.post(reverse('add-to-cart', args=[self.product.id]))
+        self.assertTrue(CartItem.objects.filter(user=user).exists())
+        self.client.post(reverse('clear-cart'))
+        self.assertFalse(CartItem.objects.filter(user=user).exists())
+        self.assertContains(self.client.get(reverse('cart')), 'Your shopping cart is empty')
 
     def test_database_url_parser_and_whitenoise_settings(self):
         from django.conf import settings as django_settings

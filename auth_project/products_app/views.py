@@ -1,13 +1,24 @@
 from decimal import Decimal, InvalidOperation
 from urllib.parse import urlencode
 
-from django.contrib.auth.decorators import login_required
+from django.contrib import messages
 from django.core.paginator import Paginator
 from django.db.models import Count, Q
+from django.http import JsonResponse
 from django.shortcuts import redirect, render
+from django.template.loader import render_to_string
+from django.utils.http import url_has_allowed_host_and_scheme
+from django.views.decorators.http import require_POST
 from rest_framework import generics
-from .models import Product, Category
-from .serializers import ProductSerializer, CategorySerializer
+from .models import Category, Product
+from .serializers import CategorySerializer, ProductSerializer
+from .services import (
+    add_product_to_cart,
+    clear_cart_entries,
+    get_cart_summary,
+    remove_cart_entry,
+    update_cart_entry,
+)
 
 PLP_PAGE_SIZE = 12
 
@@ -168,16 +179,102 @@ def product_list_view(request):
 shop_view = product_list_view
 
 
+def _is_ajax(request):
+    return request.headers.get('x-requested-with') == 'XMLHttpRequest'
+
+
+def _safe_redirect_target(request, fallback='home'):
+    candidate = request.POST.get('next') or request.META.get('HTTP_REFERER')
+    if candidate and url_has_allowed_host_and_scheme(
+        candidate,
+        allowed_hosts={request.get_host()},
+        require_https=request.is_secure(),
+    ):
+        return candidate
+    return fallback
+
+
+def _cart_json_response(request, message, status=200, ok=True):
+    summary = get_cart_summary(request)
+    mini_cart_html = render_to_string(
+        'products/partials/mini_cart.html',
+        summary,
+        request=request,
+    )
+    payload = {
+        'message': message,
+        'cart_count': summary['cart_count'],
+        'cart_subtotal': f"{summary['cart_subtotal']:.2f}",
+        'mini_cart_html': mini_cart_html,
+    }
+    if not ok:
+        payload['error'] = message
+    return JsonResponse(payload, status=status)
+
+
 # Static Product Detail Page (ready for user's dynamic implementation)
 def product_detail_view(request, pk=None):
     return render(request, 'products/product_detail.html')
 
 
-# Static Cart Page (ready for user's dynamic implementation)
+# Shopping Cart Page
 def cart_view(request):
-    return render(request, 'products/cart.html')
+    return render(request, 'products/cart.html', get_cart_summary(request))
 
 
-@login_required(login_url='login')
 def add_to_cart(request, product_id=None, pk=None):
-    return redirect(request.META.get('HTTP_REFERER') or 'home')
+    target_id = product_id if product_id is not None else pk
+    if request.method != 'POST':
+        return redirect('product-detail-page', pk=target_id)
+
+    ok, msg, status_code = add_product_to_cart(
+        request,
+        target_id,
+        quantity=request.POST.get('quantity', 1),
+    )
+    if _is_ajax(request):
+        return _cart_json_response(request, msg, status=status_code, ok=ok)
+
+    if ok:
+        messages.success(request, msg)
+    else:
+        messages.error(request, msg)
+    return redirect(_safe_redirect_target(request, fallback='cart'))
+
+
+@require_POST
+def update_cart_item(request, item_id):
+    ok, msg, status_code = update_cart_entry(
+        request,
+        item_id,
+        action=request.POST.get('action', ''),
+        raw_quantity=request.POST.get('quantity'),
+    )
+    if _is_ajax(request):
+        return _cart_json_response(request, msg, status=status_code, ok=ok)
+
+    if ok:
+        messages.success(request, msg)
+    else:
+        messages.error(request, msg)
+    return redirect('cart')
+
+
+@require_POST
+def remove_from_cart(request, item_id):
+    msg = remove_cart_entry(request, item_id)
+    if _is_ajax(request):
+        return _cart_json_response(request, msg, status=200, ok=True)
+
+    messages.success(request, msg)
+    return redirect(_safe_redirect_target(request, fallback='cart'))
+
+
+@require_POST
+def clear_cart(request):
+    msg = clear_cart_entries(request)
+    if _is_ajax(request):
+        return _cart_json_response(request, msg, status=200, ok=True)
+
+    messages.success(request, msg)
+    return redirect('cart')

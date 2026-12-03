@@ -89,7 +89,7 @@
                     </a>
                     <a href="{% url 'cart' %}" class="dropdown-item" role="menuitem">
                         <i class="bi bi-bag" aria-hidden="true"></i>
-                        <span>Shopping Cart (2)</span>
+                        <span class="js-nav-cart-label">Shopping Cart ({{ cart_count|default:0 }})</span>
                     </a>
                     <a href="{% url 'logout' %}" class="dropdown-item dropdown-item-danger" role="menuitem">
                         <i class="bi bi-box-arrow-right" aria-hidden="true"></i>
@@ -109,71 +109,9 @@
                 <i class="bi bi-heart" aria-hidden="true"></i>
             </a>
 
-            <!-- Static Mini Cart Dropdown (Ready for user's dynamic integration) -->
-            <details class="mini-cart-menu" id="mini-cart-menu">
-                <summary
-                    class="icon-action-btn {% if request.resolver_match.url_name == 'cart' %}is-active-cart{% endif %}"
-                    aria-label="Open mini cart" title="Shopping Cart">
-                    <i class="bi bi-bag" aria-hidden="true"></i>
-                    <span class="action-badge" id="cart-count-badge">2</span>
-                </summary>
-
-                <div class="mini-cart-dropdown" role="region" aria-label="Mini shopping cart">
-                    <div class="mini-cart-header">
-                        <span class="mini-cart-title">Shopping Bag</span>
-                        <span class="mini-cart-pill">2 items</span>
-                    </div>
-
-                    <div class="mini-cart-items">
-                        <div class="mini-cart-item">
-                            <div class="mini-cart-thumb">
-                                <img src="{% static 'images/sample-product.svg' %}" alt="Wireless Headphones">
-                            </div>
-                            <div class="mini-cart-info">
-                                <span class="mini-cart-cat">Electronics</span>
-                                <p class="mini-cart-name">Wireless Headphones</p>
-                                <div class="mini-cart-meta">
-                                    <span>Qty: 1</span>
-                                    <strong>₹1999.00</strong>
-                                </div>
-                            </div>
-                            <button type="button" class="mini-cart-remove" aria-label="Remove Wireless Headphones"
-                                title="Remove">
-                                <i class="bi bi-x-lg" aria-hidden="true"></i>
-                            </button>
-                        </div>
-
-                        <div class="mini-cart-item">
-                            <div class="mini-cart-thumb">
-                                <img src="{% static 'images/sample-product.svg' %}" alt="Ceramic Coffee Mug">
-                            </div>
-                            <div class="mini-cart-info">
-                                <span class="mini-cart-cat">Home &amp; Living</span>
-                                <p class="mini-cart-name">Ceramic Coffee Mug</p>
-                                <div class="mini-cart-meta">
-                                    <span>Qty: 1</span>
-                                    <strong>₹499.00</strong>
-                                </div>
-                            </div>
-                            <button type="button" class="mini-cart-remove" aria-label="Remove Ceramic Coffee Mug"
-                                title="Remove">
-                                <i class="bi bi-x-lg" aria-hidden="true"></i>
-                            </button>
-                        </div>
-                    </div>
-
-                    <div class="mini-cart-footer">
-                        <div class="mini-cart-subtotal">
-                            <span>Subtotal</span>
-                            <strong>₹2498.00</strong>
-                        </div>
-                        <a href="{% url 'cart' %}" class="btn-mini-view-cart">
-                            <span>View Cart</span>
-                            <i class="bi bi-arrow-right" aria-hidden="true"></i>
-                        </a>
-                    </div>
-                </div>
-            </details>
+            <div id="mini-cart-wrapper">
+                {% include 'products/partials/mini_cart.html' %}
+            </div>
         </div>
     </div>
 
@@ -200,7 +138,7 @@
             <a href="{% url 'cart' %}"
                 class="mobile-nav-item {% if request.resolver_match.url_name == 'cart' %}is-active{% endif %}">
                 <i class="bi bi-bag" aria-hidden="true"></i>
-                <span>Shopping Cart (2)</span>
+                <span class="js-nav-cart-label">Shopping Cart ({{ cart_count|default:0 }})</span>
             </a>
             {% if request.user.is_authenticated %}
             <a href="#account-modal" class="mobile-nav-item">
