@@ -12,7 +12,6 @@ https://docs.djangoproject.com/en/6.1/ref/settings/
 
 import os
 from pathlib import Path
-from urllib.parse import parse_qs, unquote, urlparse
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -51,43 +50,13 @@ SECRET_KEY = os.environ.get(
 )
 
 # SECURITY WARNING: don't run with debug turned on in production!
-IS_VERCEL = _env_bool('VERCEL', default=False)
-DEBUG = _env_bool('DJANGO_DEBUG', default=not IS_VERCEL)
+DEBUG = _env_bool('DJANGO_DEBUG', default=True)
 
 ALLOWED_HOSTS = [
     host.strip()
     for host in os.environ.get('DJANGO_ALLOWED_HOSTS', '').split(',')
     if host.strip()
 ]
-
-if IS_VERCEL:
-    for vercel_host in (
-        '.vercel.app',
-        os.environ.get('VERCEL_URL', '').strip(),
-        os.environ.get('VERCEL_BRANCH_URL', '').strip(),
-        os.environ.get('VERCEL_PROJECT_PRODUCTION_URL', '').strip(),
-    ):
-        if vercel_host and vercel_host not in ALLOWED_HOSTS:
-            ALLOWED_HOSTS.append(vercel_host)
-
-CSRF_TRUSTED_ORIGINS = [
-    origin.strip()
-    for origin in os.environ.get('DJANGO_CSRF_TRUSTED_ORIGINS', '').split(',')
-    if origin.strip()
-]
-
-if IS_VERCEL:
-    for vercel_origin in (
-        'https://*.vercel.app',
-        *(
-            f"https://{os.environ.get(var, '').strip()}"
-            for var in ('VERCEL_URL', 'VERCEL_BRANCH_URL', 'VERCEL_PROJECT_PRODUCTION_URL')
-            if os.environ.get(var, '').strip()
-        ),
-    ):
-        if vercel_origin not in CSRF_TRUSTED_ORIGINS:
-            CSRF_TRUSTED_ORIGINS.append(vercel_origin)
-    SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
 
 
 # Application definition
@@ -112,7 +81,6 @@ AUTH_USER_MODEL='auth_app.User'
 
 MIDDLEWARE = [
     'django.middleware.security.SecurityMiddleware',
-    'whitenoise.middleware.WhiteNoiseMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',
     'django.middleware.common.CommonMiddleware',
     'django.middleware.csrf.CsrfViewMiddleware',
@@ -145,48 +113,16 @@ WSGI_APPLICATION = 'auth_project.wsgi.application'
 # Database
 # https://docs.djangoproject.com/en/6.1/ref/settings/#databases
 
-def _database_from_url(raw_url):
-    """Build a Django PostgreSQL database config dict from a connection URL."""
-    parsed = urlparse(raw_url)
-    query = parse_qs(parsed.query)
-    options = {}
-    if query.get('sslmode'):
-        options['sslmode'] = query['sslmode'][0]
-
-    config = {
-        'ENGINE': 'django.db.backends.postgresql',
-        'NAME': parsed.path.lstrip('/'),
-        'USER': unquote(parsed.username or ''),
-        'PASSWORD': unquote(parsed.password or ''),
-        'HOST': parsed.hostname or 'localhost',
-        'PORT': str(parsed.port or 5432),
-        'CONN_MAX_AGE': 0 if IS_VERCEL else 60,
-        'CONN_HEALTH_CHECKS': True,
+DATABASES = {
+    'default': {
+        'ENGINE': os.environ.get('DB_ENGINE', 'django.db.backends.postgresql'),
+        'NAME': os.environ.get('DB_NAME', 'django_auth_db'),
+        'USER': os.environ.get('DB_USER', ''),
+        'PASSWORD': os.environ.get('DB_PASSWORD', ''),
+        'HOST': os.environ.get('DB_HOST', 'localhost'),
+        'PORT': os.environ.get('DB_PORT', '5432'),
     }
-    if options:
-        config['OPTIONS'] = options
-    return config
-
-
-_database_url = (
-    os.environ.get('DATABASE_URL_POOLED')
-    or os.environ.get('DATABASE_URL')
-    or os.environ.get('POSTGRES_URL')
-)
-
-if _database_url:
-    DATABASES = {'default': _database_from_url(_database_url)}
-else:
-    DATABASES = {
-        'default': {
-            'ENGINE': os.environ.get('DB_ENGINE', 'django.db.backends.postgresql'),
-            'NAME': os.environ.get('DB_NAME', 'django_auth_db'),
-            'USER': os.environ.get('DB_USER', ''),
-            'PASSWORD': os.environ.get('DB_PASSWORD', ''),
-            'HOST': os.environ.get('DB_HOST', 'localhost'),
-            'PORT': os.environ.get('DB_PORT', '5432'),
-        }
-    }
+}
 
 
 # Password validation
@@ -223,18 +159,8 @@ USE_TZ = True
 # Static files (CSS, JavaScript, Images)
 # https://docs.djangoproject.com/en/6.1/howto/static-files/
 
-STATIC_URL = '/static/'
+STATIC_URL = 'static/'
 STATICFILES_DIRS = [BASE_DIR / 'static']
-STATIC_ROOT = BASE_DIR / 'staticfiles'
-WHITENOISE_USE_FINDERS = True
-STORAGES = {
-    'default': {
-        'BACKEND': 'django.core.files.storage.FileSystemStorage',
-    },
-    'staticfiles': {
-        'BACKEND': 'whitenoise.storage.CompressedStaticFilesStorage',
-    },
-}
 
 
 # Email
