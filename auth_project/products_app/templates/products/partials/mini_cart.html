@@ -58,7 +58,7 @@
         {% else %}
         <div class="mini-cart-empty">
             <p class="mini-cart-empty-text">Your shopping bag is empty.</p>
-            <a href="{% if request.user.is_authenticated %}{% url 'dashboard' %}{% else %}{% url 'home' %}{% endif %}#catalog-section"
+            <a href="{% url 'shop' %}"
                 class="btn-mini-view-cart">
                 <span>Browse Products</span>
                 <i class="bi bi-arrow-right" aria-hidden="true"></i>

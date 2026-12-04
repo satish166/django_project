@@ -4,7 +4,7 @@ from django.contrib.auth import get_user_model
 from django.test import TestCase
 from django.urls import reverse
 
-from .models import CartItem, Category, Product
+from .models import CartItem, Category, Order, OrderItem, Product
 from .services import create_or_update_product, get_or_create_category, import_local_products
 from .views import PLP_PAGE_SIZE
 
@@ -49,7 +49,7 @@ class ProductListingPageTests(TestCase):
         )
 
     def test_hero_and_sidebar_counts_exclude_unavailable_products(self):
-        response = self.client.get(reverse('home'))
+        response = self.client.get(reverse('shop'))
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.context['categories_count'], 3)
         self.assertEqual(response.context['total_products_count'], 3)
@@ -65,21 +65,21 @@ class ProductListingPageTests(TestCase):
         self.assertContains(response, '₹500 – ₹999')
 
     def test_price_presets_do_not_overlap(self):
-        res_under = self.client.get(reverse('home'), {'max_price': '499.99'})
+        res_under = self.client.get(reverse('shop'), {'max_price': '499.99'})
         self.assertEqual(
             list(res_under.context['products']),
             [self.p_under_500],
         )
         self.assertEqual(res_under.context['active_price_preset'], 'under_500')
 
-        res_mid = self.client.get(reverse('home'), {'min_price': '500', 'max_price': '999.99'})
+        res_mid = self.client.get(reverse('shop'), {'min_price': '500', 'max_price': '999.99'})
         self.assertEqual(
             list(res_mid.context['products']),
             [self.p_500],
         )
         self.assertEqual(res_mid.context['active_price_preset'], '500_999')
 
-        res_high = self.client.get(reverse('home'), {'min_price': '1000'})
+        res_high = self.client.get(reverse('shop'), {'min_price': '1000'})
         self.assertEqual(
             list(res_high.context['products']),
             [self.p_1000],
@@ -87,26 +87,26 @@ class ProductListingPageTests(TestCase):
         self.assertEqual(res_high.context['active_price_preset'], '1000_plus')
 
     def test_availability_and_search_filtering(self):
-        res_in_stock = self.client.get(reverse('home'), {'availability': 'in_stock'})
+        res_in_stock = self.client.get(reverse('shop'), {'availability': 'in_stock'})
         self.assertEqual(
             list(res_in_stock.context['products']),
             [self.p_under_500, self.p_1000],
         )
 
-        res_out_stock = self.client.get(reverse('home'), {'availability': 'out_of_stock'})
+        res_out_stock = self.client.get(reverse('shop'), {'availability': 'out_of_stock'})
         self.assertEqual(
             list(res_out_stock.context['products']),
             [self.p_500],
         )
 
-        res_search = self.client.get(reverse('home'), {'q': 'workspace'})
+        res_search = self.client.get(reverse('shop'), {'q': 'workspace'})
         self.assertEqual(
             list(res_search.context['products']),
             [self.p_1000],
         )
 
     def test_empty_state_rendered_when_no_matches(self):
-        response = self.client.get(reverse('home'), {'q': 'does-not-exist'})
+        response = self.client.get(reverse('shop'), {'q': 'does-not-exist'})
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.context['filtered_products_count'], 0)
         self.assertContains(response, 'id="empty-state"')
@@ -126,16 +126,16 @@ class ProductListingPageTests(TestCase):
                 available=True,
             )
 
-        res_page_1 = self.client.get(reverse('home'), {'sort': 'price_desc'})
+        res_page_1 = self.client.get(reverse('shop'), {'sort': 'price_desc'})
         self.assertEqual(len(res_page_1.context['products']), PLP_PAGE_SIZE)
         self.assertEqual(res_page_1.context['products'][0], self.p_1000)
 
-        res_page_2 = self.client.get(reverse('home'), {'sort': 'price_desc', 'page': 2})
+        res_page_2 = self.client.get(reverse('shop'), {'sort': 'price_desc', 'page': 2})
         self.assertEqual(len(res_page_2.context['products']), 3)
         self.assertEqual(res_page_2.context['page_obj'].number, 2)
 
         ajax_res = self.client.get(
-            reverse('home'),
+            reverse('shop'),
             {'category': 'electronics', 'page': 1},
             HTTP_X_REQUESTED_WITH='XMLHttpRequest',
         )
@@ -143,9 +143,9 @@ class ProductListingPageTests(TestCase):
         self.assertContains(ajax_res, 'id="catalog-results"')
         self.assertNotContains(ajax_res, '<!DOCTYPE html>')
 
-        dash_res = self.client.get(reverse('dashboard'), {'category': 'apparel'})
-        self.assertEqual(dash_res.status_code, 200)
-        self.assertEqual(dash_res.context['filtered_products_count'], 2)
+        cat_res = self.client.get(reverse('shop'), {'category': 'apparel'})
+        self.assertEqual(cat_res.status_code, 200)
+        self.assertEqual(cat_res.context['filtered_products_count'], 2)
 
 
 class LocalCatalogServicesTests(TestCase):
@@ -224,24 +224,50 @@ class HeaderCartAndPdpTests(TestCase):
         )
 
     def test_navbar_categories_dropdown_uses_database_categories(self):
-        response = self.client.get(reverse('home'))
-        self.assertEqual(response.status_code, 200)
-        self.assertContains(response, 'data-category="gadgets"')
-        self.assertContains(response, 'data-category="desk-gear"')
-        self.assertNotContains(response, 'Workspace')
+        home_url = reverse('home')
+        for route in (
+            home_url,
+            reverse('shop'),
+            reverse('dashboard'),
+            reverse('product-detail-page', args=[self.product.id]),
+            reverse('cart'),
+        ):
+            with self.subTest(route=route):
+                response = self.client.get(route)
+                self.assertEqual(response.status_code, 200)
+                self.assertContains(response, 'data-category="gadgets"')
+                self.assertContains(response, 'data-category="desk-gear"')
+                self.assertNotContains(response, 'data-category="workspace"')
+                if route in (home_url, reverse('shop')):
+                    self.assertNotContains(response, 'Workspace')
 
     def test_pdp_view_and_plp_view_details_link(self):
-        plp_res = self.client.get(reverse('home'))
+        plp_res = self.client.get(reverse('shop'))
         pdp_url = reverse('product-detail-page', args=[self.product.id])
         self.assertContains(plp_res, f'href="{pdp_url}" class="btn-view-details"')
 
         pdp_res = self.client.get(pdp_url)
         self.assertEqual(pdp_res.status_code, 200)
-        self.assertContains(pdp_res, 'Static Product Detail Layout')
-        self.assertContains(pdp_res, 'Wireless Headphones')
+        self.assertContains(pdp_res, 'Mechanical Keyboard')
+        self.assertContains(pdp_res, 'Gadgets')
+        self.assertContains(pdp_res, 'Tactile wireless keyboard')
+        self.assertContains(pdp_res, '₹2499.00')
+        self.assertContains(pdp_res, reverse('add-to-cart', args=[self.product.id]))
+        self.assertContains(pdp_res, 'Related Products')
+        self.assertContains(pdp_res, 'Laptop Stand')
 
-        static_pdp_res = self.client.get(reverse('product-detail-static'))
-        self.assertEqual(static_pdp_res.status_code, 200)
+        unavailable = Product.objects.create(
+            category=self.category,
+            name='Archived Item',
+            price=Decimal('199.00'),
+            description='Hidden product',
+            stock=5,
+            available=False,
+        )
+        self.assertEqual(
+            self.client.get(reverse('product-detail-page', args=[unavailable.id])).status_code,
+            404,
+        )
 
     def test_guest_and_authenticated_cart_lifecycle(self):
         # Empty cart initially
@@ -259,6 +285,11 @@ class HeaderCartAndPdpTests(TestCase):
         self.assertEqual(payload['cart_count'], 1)
         self.assertEqual(payload['cart_subtotal'], '2499.00')
         self.assertIn('Mechanical Keyboard', payload['mini_cart_html'])
+        self.assertEqual(self.client.get(reverse('home')).context['cart_count'], 1)
+        self.assertEqual(
+            self.client.get(reverse('product-detail-page', args=[self.product.id])).context['cart_count'],
+            1,
+        )
 
         # Guest cart page shows item and supports increment & decrement
         cart_res = self.client.get(reverse('cart'))
@@ -310,3 +341,96 @@ class HeaderCartAndPdpTests(TestCase):
         self.client.post(reverse('clear-cart'))
         self.assertFalse(CartItem.objects.filter(user=user).exists())
         self.assertContains(self.client.get(reverse('cart')), 'Your shopping cart is empty')
+
+
+class HomeDashboardRoutingTests(TestCase):
+    def setUp(self):
+        self.category = Category.objects.create(name='Workspace', slug='workspace')
+        self.product = Product.objects.create(
+            category=self.category,
+            name='Aluminum Stand',
+            price=Decimal('1200.00'),
+            cost_price=Decimal('700.00'),
+            description='Adjustable desk stand',
+            stock=8,
+            available=True,
+        )
+
+    def test_guest_home_shows_guest_dashboard_and_links_to_shop_plp(self):
+        res = self.client.get(reverse('home'))
+        self.assertEqual(res.status_code, 200)
+        self.assertContains(res, 'Guest Store Dashboard')
+        self.assertContains(res, 'Shopping as Guest')
+        self.assertContains(res, f'href="{reverse("shop")}"')
+        self.assertNotContains(res, 'id="catalog-filters"')
+        self.assertNotContains(res, 'Store Analytics Snapshot')
+
+        shop_res = self.client.get(reverse('shop'))
+        self.assertEqual(shop_res.status_code, 200)
+        self.assertContains(shop_res, 'id="catalog-filters"')
+        self.assertContains(shop_res, 'Aluminum Stand')
+
+    def test_authenticated_customer_and_staff_home_dashboards(self):
+        User = get_user_model()
+        customer = User.objects.create_user(
+            username='cust@example.com',
+            email='cust@example.com',
+            full_name='Riya Sen',
+            password='StrongPassword123!',
+            is_active=True,
+        )
+        order = Order.objects.create(
+            user=customer,
+            order_number='ORD-HOME-1',
+            status=Order.STATUS_COMPLETED,
+        )
+        OrderItem.objects.create(
+            order=order,
+            product=self.product,
+            quantity=2,
+            unit_price=self.product.price,
+            unit_cost=self.product.cost_price,
+        )
+        order.recalculate_total()
+
+        self.client.force_login(customer)
+        cust_res = self.client.get(reverse('home'))
+        self.assertEqual(cust_res.status_code, 200)
+        self.assertContains(cust_res, 'Welcome back, Riya Sen')
+        self.assertContains(cust_res, 'ORD-HOME-1')
+        self.assertContains(cust_res, '₹2400.00')
+        self.assertNotContains(cust_res, 'Store Analytics Snapshot')
+
+        dash_res = self.client.get(reverse('dashboard'))
+        self.assertEqual(dash_res.status_code, 200)
+        self.assertContains(dash_res, 'Welcome back, Riya Sen')
+
+        staff = User.objects.create_user(
+            username='admin@example.com',
+            email='admin@example.com',
+            full_name='Store Admin',
+            password='StrongPassword123!',
+            is_active=True,
+            is_staff=True,
+        )
+        self.client.force_login(staff)
+        staff_res = self.client.get(reverse('home'))
+        self.assertEqual(staff_res.status_code, 200)
+        self.assertContains(staff_res, 'Store Analytics Snapshot')
+        self.assertContains(staff_res, reverse('analytics:sales-overview'))
+
+    def test_database_url_parser_and_whitenoise_settings(self):
+        from django.conf import settings as django_settings
+        from auth_project.settings import _database_from_url
+
+        parsed = _database_from_url(
+            'postgresql://neondb_owner:p%40ss@ep-test.aws.neon.tech:5432/neondb?sslmode=require'
+        )
+        self.assertEqual(parsed['ENGINE'], 'django.db.backends.postgresql')
+        self.assertEqual(parsed['NAME'], 'neondb')
+        self.assertEqual(parsed['USER'], 'neondb_owner')
+        self.assertEqual(parsed['PASSWORD'], 'p@ss')
+        self.assertEqual(parsed['HOST'], 'ep-test.aws.neon.tech')
+        self.assertEqual(parsed['PORT'], '5432')
+        self.assertEqual(parsed['OPTIONS'], {'sslmode': 'require'})
+        self.assertIn('whitenoise.middleware.WhiteNoiseMiddleware', django_settings.MIDDLEWARE)

@@ -1,0 +1,347 @@
+{% extends 'products/base_store.html' %}
+{% load static %}
+
+{% block title %}{% if request.user.is_authenticated %}Dashboard{% else %}Home{% endif %} | Verve Store{% endblock %}
+
+{% block body %}
+<div id="home-dashboard-app" class="store-app">
+    <input type="checkbox" id="mobile-nav-toggle" class="drawer-toggle" aria-hidden="true">
+
+    {% include 'products/partials/store_header.html' %}
+
+    <main class="home-dash-page">
+        <div class="container home-dash-stack">
+            <!-- Hero Dashboard Banner (Adapts to Logged-In vs Guest Visitor) -->
+            <section class="home-dash-hero" aria-labelledby="home-dash-heading">
+                <div class="home-dash-hero-main">
+                    {% if request.user.is_authenticated %}
+                    <span class="hero-eyebrow">
+                        <span class="eyebrow-dot" aria-hidden="true"></span>
+                        {% if request.user.is_staff %}
+                        Admin &amp; Store Dashboard · {{ request.user.display_name }}
+                        {% else %}
+                        Member Dashboard · {{ request.user.display_name }}
+                        {% endif %}
+                    </span>
+                    <h1 id="home-dash-heading" class="home-dash-title">
+                        Welcome back, {{ request.user.display_name }}
+                    </h1>
+                    <p class="home-dash-desc">
+                        Manage your orders, review your bag summary, or open the Shop catalog to explore all curated products.
+                    </p>
+                    <div class="hero-cta-row">
+                        <a href="{% url 'shop' %}" class="btn-primary-store">
+                            <span>Shop Products</span>
+                            <i class="bi bi-arrow-right" aria-hidden="true"></i>
+                        </a>
+                        <a href="{% url 'cart' %}" class="btn-secondary-store">
+                            <i class="bi bi-bag" aria-hidden="true"></i>
+                            <span>View Cart ({{ cart_count|default:0 }})</span>
+                        </a>
+                        {% if request.user.is_staff %}
+                        <a href="{% url 'analytics:sales-overview' %}" class="btn-secondary-store">
+                            <i class="bi bi-graph-up-arrow" aria-hidden="true"></i>
+                            <span>Data Analytics</span>
+                        </a>
+                        {% endif %}
+                    </div>
+                    {% else %}
+                    <span class="hero-eyebrow">
+                        <span class="eyebrow-dot" aria-hidden="true"></span>
+                        Guest Store Dashboard
+                    </span>
+                    <h1 id="home-dash-heading" class="home-dash-title">
+                        Discover Modern Essentials at Verve Store
+                    </h1>
+                    <p class="home-dash-desc">
+                        Browse our curated categories, manage items in your guest bag, or sign in to unlock your personal order history and account dashboard.
+                    </p>
+                    <div class="hero-cta-row">
+                        <a href="{% url 'shop' %}" class="btn-primary-store">
+                            <span>Go to Shop (PLP)</span>
+                            <i class="bi bi-arrow-right" aria-hidden="true"></i>
+                        </a>
+                        <a href="{% url 'login' %}" class="btn-secondary-store">
+                            <i class="bi bi-box-arrow-in-right" aria-hidden="true"></i>
+                            <span>Sign In</span>
+                        </a>
+                        <a href="{% url 'register' %}" class="btn-secondary-store">
+                            <i class="bi bi-person-plus" aria-hidden="true"></i>
+                            <span>Create Account</span>
+                        </a>
+                    </div>
+                    {% endif %}
+                </div>
+
+                <aside class="home-dash-account-card" aria-label="Session status">
+                    {% if request.user.is_authenticated %}
+                    <div class="home-account-head">
+                        <span class="home-account-avatar">{{ request.user.display_name|slice:":2"|upper }}</span>
+                        <div>
+                            <span class="home-account-badge">
+                                {% if request.user.is_staff %}Staff Account{% else %}Signed In{% endif %}
+                            </span>
+                            <h2 class="home-account-name">{{ request.user.display_name }}</h2>
+                            <p class="home-account-email">{{ request.user.email|default:request.user.username }}</p>
+                        </div>
+                    </div>
+                    <div class="home-account-actions">
+                        <a href="#account-modal" class="btn-secondary-store home-full-btn">Account Details</a>
+                        <a href="{% url 'logout' %}" class="text-action-btn">Sign Out</a>
+                    </div>
+                    {% else %}
+                    <div class="home-account-head">
+                        <span class="home-account-avatar home-avatar-guest">
+                            <i class="bi bi-person" aria-hidden="true"></i>
+                        </span>
+                        <div>
+                            <span class="home-account-badge home-badge-guest">Unknown / Guest Visitor</span>
+                            <h2 class="home-account-name">Shopping as Guest</h2>
+                            <p class="home-account-email">Sign in to save orders and access your member dashboard.</p>
+                        </div>
+                    </div>
+                    <div class="home-account-actions">
+                        <a href="{% url 'login' %}" class="btn-primary-store home-full-btn">Sign In Now</a>
+                        <a href="{% url 'register' %}" class="text-action-btn">New here? Register</a>
+                    </div>
+                    {% endif %}
+                </aside>
+            </section>
+
+            <!-- Dashboard KPIs (Role-aware) -->
+            <section class="home-kpi-grid" aria-label="Dashboard summary metrics">
+                {% if request.user.is_authenticated %}
+                <article class="home-kpi-card">
+                    <span class="home-kpi-label">My Orders</span>
+                    <strong class="home-kpi-value">{{ user_orders_count }}</strong>
+                    <span class="home-kpi-sub">{{ user_completed_orders_count }} completed</span>
+                </article>
+                <article class="home-kpi-card">
+                    <span class="home-kpi-label">Total Spent</span>
+                    <strong class="home-kpi-value">₹{{ user_total_spent|floatformat:2 }}</strong>
+                    <span class="home-kpi-sub">Across completed orders</span>
+                </article>
+                <article class="home-kpi-card">
+                    <span class="home-kpi-label">My Bag</span>
+                    <strong class="home-kpi-value">{{ cart_count|default:0 }} item{{ cart_count|pluralize }}</strong>
+                    <span class="home-kpi-sub">Subtotal: ₹{{ cart_subtotal|floatformat:2 }}</span>
+                </article>
+                <article class="home-kpi-card">
+                    <span class="home-kpi-label">Store Catalog</span>
+                    <strong class="home-kpi-value">{{ total_products_count }}</strong>
+                    <span class="home-kpi-sub">Across {{ categories_count }} categories</span>
+                </article>
+                {% else %}
+                <article class="home-kpi-card">
+                    <span class="home-kpi-label">Available Products</span>
+                    <strong class="home-kpi-value">{{ total_products_count }}</strong>
+                    <span class="home-kpi-sub">Verified items ready to shop</span>
+                </article>
+                <article class="home-kpi-card">
+                    <span class="home-kpi-label">Categories</span>
+                    <strong class="home-kpi-value">{{ categories_count }}</strong>
+                    <span class="home-kpi-sub">Curated departments</span>
+                </article>
+                <article class="home-kpi-card">
+                    <span class="home-kpi-label">Guest Bag</span>
+                    <strong class="home-kpi-value">{{ cart_count|default:0 }} item{{ cart_count|pluralize }}</strong>
+                    <span class="home-kpi-sub">Subtotal: ₹{{ cart_subtotal|floatformat:2 }}</span>
+                </article>
+                <article class="home-kpi-card">
+                    <span class="home-kpi-label">Visitor Mode</span>
+                    <strong class="home-kpi-value">Guest</strong>
+                    <span class="home-kpi-sub"><a href="{% url 'login' %}" class="text-action-btn">Sign in to personalize</a></span>
+                </article>
+                {% endif %}
+            </section>
+
+            {% if request.user.is_authenticated and request.user.is_staff and store_analytics %}
+            <!-- Staff Store Analytics Quick Strip -->
+            <section class="home-staff-banner" aria-label="Store analytics summary">
+                <div class="home-staff-head">
+                    <div>
+                        <h2 class="home-section-title">Store Analytics Snapshot</h2>
+                        <p class="home-section-sub">Quick business health overview visible to staff accounts.</p>
+                    </div>
+                    <a href="{% url 'analytics:sales-overview' %}" class="btn-primary-store">
+                        <span>Open Data Analytics</span>
+                        <i class="bi bi-arrow-right" aria-hidden="true"></i>
+                    </a>
+                </div>
+                <div class="home-kpi-grid">
+                    <article class="home-kpi-card">
+                        <span class="home-kpi-label">Store Revenue</span>
+                        <strong class="home-kpi-value">₹{{ store_analytics.total_revenue|floatformat:2 }}</strong>
+                        <span class="home-kpi-sub">{{ store_analytics.total_orders }} completed orders</span>
+                    </article>
+                    <article class="home-kpi-card">
+                        <span class="home-kpi-label">Gross Profit</span>
+                        <strong class="home-kpi-value">₹{{ store_analytics.gross_profit|floatformat:2 }}</strong>
+                        <span class="home-kpi-sub">{{ store_analytics.gross_margin_pct }}% margin</span>
+                    </article>
+                    <article class="home-kpi-card">
+                        <span class="home-kpi-label">Store Customers</span>
+                        <strong class="home-kpi-value">{{ store_analytics.total_customers }}</strong>
+                        <span class="home-kpi-sub">Unique buyers</span>
+                    </article>
+                    <article class="home-kpi-card">
+                        <span class="home-kpi-label">Average Order Value</span>
+                        <strong class="home-kpi-value">₹{{ store_analytics.avg_order_value|floatformat:2 }}</strong>
+                        <span class="home-kpi-sub">{{ store_analytics.total_units_sold }} units sold</span>
+                    </article>
+                </div>
+            </section>
+            {% endif %}
+
+            {% if request.user.is_authenticated %}
+            <!-- Logged-in User Recent Orders -->
+            <section class="home-section-panel" aria-label="My recent orders">
+                <div class="home-section-head">
+                    <div>
+                        <h2 class="home-section-title">My Recent Orders</h2>
+                        <p class="home-section-sub">Your latest order activity at Verve Store.</p>
+                    </div>
+                    <a href="{% url 'shop' %}" class="text-action-btn">Browse Shop &rarr;</a>
+                </div>
+
+                {% if user_recent_orders %}
+                <div class="home-table-wrap">
+                    <table class="home-orders-table">
+                        <thead>
+                            <tr>
+                                <th>Order #</th>
+                                <th>Date</th>
+                                <th>Items</th>
+                                <th>Status</th>
+                                <th>Total</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for order in user_recent_orders %}
+                            <tr>
+                                <td class="home-mono">{{ order.order_number }}</td>
+                                <td>{{ order.created_at|date:"d M Y" }}</td>
+                                <td>{{ order.items_count|default:0 }}</td>
+                                <td>
+                                    <span class="home-status-pill is-{{ order.status }}">{{ order.get_status_display }}</span>
+                                </td>
+                                <td><strong>₹{{ order.total_amount|floatformat:2 }}</strong></td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+                {% else %}
+                <div class="home-empty-orders">
+                    <p>You haven't placed any orders yet.</p>
+                    <a href="{% url 'shop' %}" class="btn-primary-store">
+                        <span>Start Shopping</span>
+                        <i class="bi bi-arrow-right" aria-hidden="true"></i>
+                    </a>
+                </div>
+                {% endif %}
+            </section>
+            {% endif %}
+
+            <!-- Browse by Category (Links straight to Shop PLP filtered by category) -->
+            <section class="home-section-panel" aria-label="Shop by category">
+                <div class="home-section-head">
+                    <div>
+                        <h2 class="home-section-title">Browse by Category</h2>
+                        <p class="home-section-sub">Select any category to open the Shop Product Listing Page (PLP).</p>
+                    </div>
+                    <a href="{% url 'shop' %}" class="text-action-btn">View All in Shop &rarr;</a>
+                </div>
+
+                <div class="home-cat-grid">
+                    {% for category in categories %}
+                    <a href="{% url 'shop' %}?category={{ category.slug }}" class="home-cat-card">
+                        <div class="home-cat-icon"><i class="bi bi-grid-1x2" aria-hidden="true"></i></div>
+                        <div>
+                            <h3 class="home-cat-name">{{ category.name }}</h3>
+                            <span class="home-cat-count">{{ category.active_product_count }} product{{ category.active_product_count|pluralize }}</span>
+                        </div>
+                        <i class="bi bi-arrow-right-short home-cat-arrow" aria-hidden="true"></i>
+                    </a>
+                    {% endfor %}
+                </div>
+            </section>
+
+            <!-- Featured Products Preview -->
+            <section class="home-section-panel" aria-label="Featured products preview">
+                <div class="home-section-head">
+                    <div>
+                        <h2 class="home-section-title">Featured Picks</h2>
+                        <p class="home-section-sub">Quick preview — click Shop to filter, sort, and explore the full catalog.</p>
+                    </div>
+                    <a href="{% url 'shop' %}" class="btn-primary-store">
+                        <span>Open Shop (PLP)</span>
+                        <i class="bi bi-arrow-right" aria-hidden="true"></i>
+                    </a>
+                </div>
+
+                <div class="product-grid">
+                    {% for product in featured_products %}
+                    <article class="product-card">
+                        <div class="product-card-media">
+                            <a href="{% url 'product-detail-page' product.id %}" class="product-card-media-link">
+                                {% if product.image %}
+                                <img class="product-card-img" src="{{ product.image }}" alt="{{ product.name }}">
+                                {% else %}
+                                <img class="product-card-img" src="{% static 'images/sample-product.svg' %}" alt="{{ product.name }}">
+                                {% endif %}
+                            </a>
+                            {% if product.stock > 0 %}
+                            <span class="stock-badge stock-badge-in">In Stock</span>
+                            {% else %}
+                            <span class="stock-badge stock-badge-out">Out of Stock</span>
+                            {% endif %}
+                        </div>
+                        <div class="product-card-body">
+                            <div class="product-card-meta">
+                                <a href="{% url 'shop' %}?category={{ product.category.slug }}" class="product-category-btn">{{ product.category.name }}</a>
+                                <span class="product-stock-count">{{ product.stock }} in stock</span>
+                            </div>
+                            <h3 class="product-card-title">
+                                <a href="{% url 'product-detail-page' product.id %}">{{ product.name }}</a>
+                            </h3>
+                            <p class="product-card-desc">{{ product.description }}</p>
+                            <div class="product-card-price-row">
+                                <span class="product-price">₹{{ product.price }}</span>
+                            </div>
+                            <div class="product-card-actions">
+                                <form method="POST" action="{% url 'add-to-cart' product.id %}">
+                                    {% csrf_token %}
+                                    <button type="submit" class="btn-add-cart" {% if product.stock <= 0 %}disabled{% endif %}>
+                                        <i class="bi bi-bag-plus" aria-hidden="true"></i>
+                                        <span>{% if product.stock > 0 %}Add to Cart{% else %}Unavailable{% endif %}</span>
+                                    </button>
+                                </form>
+                                <a href="{% url 'product-detail-page' product.id %}" class="btn-view-details">View Details</a>
+                            </div>
+                        </div>
+                    </article>
+                    {% endfor %}
+                </div>
+            </section>
+        </div>
+    </main>
+
+    <footer class="site-footer">
+        <div class="container footer-inner">
+            <div class="footer-brand">
+                <span class="footer-brand-name">Verve Store</span>
+                <p class="footer-copy">Modern curated essentials built with Django.</p>
+            </div>
+            <div class="footer-links">
+                <a href="{% if request.user.is_authenticated %}{% url 'dashboard' %}{% else %}{% url 'home' %}{% endif %}">Home</a>
+                <a href="{% url 'shop' %}">Shop</a>
+                <a href="{% url 'cart' %}">Cart</a>
+                <a href="{% url 'analytics:sales-overview' %}">Analytics</a>
+            </div>
+        </div>
+    </footer>
+
+    {% include 'products/partials/account_modal.html' %}
+</div>
+{% endblock %}

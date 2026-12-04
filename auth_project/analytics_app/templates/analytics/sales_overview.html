@@ -1,0 +1,274 @@
+{% extends 'analytics/base_analytics.html' %}
+
+{% block title %}Sales Overview Dashboard | Verve Analytics{% endblock %}
+{% block page_title %}Sales Overview Dashboard{% endblock %}
+{% block page_subtitle %}Total sales, revenue, profit, orders, customers, and average order value ({{ range_label }}).{% endblock %}
+
+{% block content %}
+<section class="da-toolbar" aria-label="Date range filter">
+    <div class="da-range-pills">
+        {% for key, label in date_range_options %}
+        <a href="?range={{ key }}" class="da-range-pill {% if active_range == key %}is-active{% endif %}">
+            {{ label }}
+        </a>
+        {% endfor %}
+    </div>
+    <span class="da-window-note">
+        <i class="bi bi-check2-circle" aria-hidden="true"></i>
+        <span>Revenue &amp; AOV calculated from completed orders</span>
+    </span>
+</section>
+
+<!-- 6 KPI Cards -->
+<section class="da-kpi-grid" aria-label="Key performance indicators">
+    <article class="da-kpi-card">
+        <div class="da-kpi-top">
+            <span class="da-kpi-label">Total Revenue</span>
+            <span class="da-kpi-icon da-icon-indigo" aria-hidden="true"><i class="bi bi-currency-rupee"></i></span>
+        </div>
+        <p class="da-kpi-value">₹{{ total_revenue|floatformat:2 }}</p>
+        <p class="da-kpi-meta">
+            <span>From {{ total_orders }} completed order{{ total_orders|pluralize }}</span>
+        </p>
+    </article>
+
+    <article class="da-kpi-card">
+        <div class="da-kpi-top">
+            <span class="da-kpi-label">Total Sales (Units Sold)</span>
+            <span class="da-kpi-icon da-icon-cyan" aria-hidden="true"><i class="bi bi-box-seam"></i></span>
+        </div>
+        <p class="da-kpi-value">{{ total_units_sold }}</p>
+        <p class="da-kpi-meta">
+            <span>Items delivered across completed orders</span>
+        </p>
+    </article>
+
+    <article class="da-kpi-card">
+        <div class="da-kpi-top">
+            <span class="da-kpi-label">Total Profit</span>
+            <span class="da-kpi-icon da-icon-emerald" aria-hidden="true"><i class="bi bi-graph-up"></i></span>
+        </div>
+        <p class="da-kpi-value">₹{{ gross_profit|floatformat:2 }}</p>
+        <p class="da-kpi-meta">
+            <span class="da-badge da-badge-success">{{ gross_margin_pct }}% Gross Margin</span>
+            <span>Net after expenses: ₹{{ net_profit|floatformat:2 }}</span>
+        </p>
+    </article>
+
+    <article class="da-kpi-card">
+        <div class="da-kpi-top">
+            <span class="da-kpi-label">Total Orders</span>
+            <span class="da-kpi-icon da-icon-indigo" aria-hidden="true"><i class="bi bi-receipt"></i></span>
+        </div>
+        <p class="da-kpi-value">{{ total_orders }}</p>
+        <p class="da-kpi-meta">
+            <span>{{ all_orders_count }} total placed (incl. pending &amp; cancelled)</span>
+        </p>
+    </article>
+
+    <article class="da-kpi-card">
+        <div class="da-kpi-top">
+            <span class="da-kpi-label">Total Customers</span>
+            <span class="da-kpi-icon da-icon-amber" aria-hidden="true"><i class="bi bi-people"></i></span>
+        </div>
+        <p class="da-kpi-value">{{ total_customers }}</p>
+        <p class="da-kpi-meta">
+            <span>Unique buyers with completed orders</span>
+        </p>
+    </article>
+
+    <article class="da-kpi-card">
+        <div class="da-kpi-top">
+            <span class="da-kpi-label">Average Order Value (AOV)</span>
+            <span class="da-kpi-icon da-icon-emerald" aria-hidden="true"><i class="bi bi-bag-check"></i></span>
+        </div>
+        <p class="da-kpi-value">₹{{ avg_order_value|floatformat:2 }}</p>
+        <p class="da-kpi-meta">
+            <span>Total Revenue &divide; Completed Orders</span>
+        </p>
+    </article>
+</section>
+
+<!-- Charts Row -->
+<section class="da-chart-grid" aria-label="Overview charts">
+    <article class="da-panel">
+        <div class="da-panel-header">
+            <div>
+                <h2 class="da-panel-title">Revenue &amp; Gross Profit Trend</h2>
+                <p class="da-panel-sub">Monthly completed sales performance ({{ range_label }})</p>
+            </div>
+        </div>
+
+        {% if has_chart_data %}
+        <div class="da-chart-box">
+            <canvas id="overviewTrendChart"></canvas>
+        </div>
+        {% else %}
+        <div class="da-empty-box">No completed order data available in this date range yet.</div>
+        {% endif %}
+    </article>
+
+    <article class="da-panel">
+        <div class="da-panel-header">
+            <div>
+                <h2 class="da-panel-title">Order Status Mix</h2>
+                <p class="da-panel-sub">{{ all_orders_count }} total order{{ all_orders_count|pluralize }}</p>
+            </div>
+        </div>
+
+        {% if all_orders_count > 0 %}
+        <div class="da-chart-box da-chart-box-sm">
+            <canvas id="orderStatusChart"></canvas>
+        </div>
+        {% else %}
+        <div class="da-empty-box">No orders placed in this window.</div>
+        {% endif %}
+
+        <ul class="da-status-list">
+            {% for row in status_breakdown %}
+            <li class="da-status-row">
+                <span class="da-status-left">
+                    <span class="da-dot da-dot-{{ row.key }}" aria-hidden="true"></span>
+                    <span>{{ row.label }}</span>
+                </span>
+                <span><strong>{{ row.count }}</strong> ({{ row.pct }}%)</span>
+            </li>
+            {% endfor %}
+        </ul>
+    </article>
+</section>
+
+<!-- Recent Orders Table -->
+<section class="da-panel" aria-label="Recent orders">
+    <div class="da-panel-header">
+        <div>
+            <h2 class="da-panel-title">Recent Orders</h2>
+            <p class="da-panel-sub">Latest transactions feeding this overview ({{ range_label }})</p>
+        </div>
+    </div>
+
+    {% if recent_orders %}
+    <div class="da-table-wrap">
+        <table class="da-table">
+            <thead>
+                <tr>
+                    <th>Order #</th>
+                    <th>Customer</th>
+                    <th>Date</th>
+                    <th>Items</th>
+                    <th>Status</th>
+                    <th>Total Amount</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for order in recent_orders %}
+                <tr>
+                    <td class="da-order-id">{{ order.order_number }}</td>
+                    <td>{{ order.user.display_name }}</td>
+                    <td>{{ order.created_at|date:"d M Y" }}</td>
+                    <td>{{ order.items_count }}</td>
+                    <td>
+                        {% if order.status == 'completed' %}
+                        <span class="da-badge da-badge-success">Completed</span>
+                        {% elif order.status == 'pending' %}
+                        <span class="da-badge da-badge-warning">Pending</span>
+                        {% else %}
+                        <span class="da-badge da-badge-danger">Cancelled</span>
+                        {% endif %}
+                    </td>
+                    <td class="da-amount">₹{{ order.total_amount|floatformat:2 }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}
+    <div class="da-empty-box">No orders found in this date range.</div>
+    {% endif %}
+</section>
+
+{{ chart_payload|json_script:"sales-overview-chart-data" }}
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    (function () {
+        if (typeof Chart === 'undefined') return;
+        var dataEl = document.getElementById('sales-overview-chart-data');
+        if (!dataEl) return;
+
+        var payload = JSON.parse(dataEl.textContent);
+        var trendCanvas = document.getElementById('overviewTrendChart');
+        if (trendCanvas && payload.trend.labels.length > 0) {
+            new Chart(trendCanvas, {
+                type: 'line',
+                data: {
+                    labels: payload.trend.labels,
+                    datasets: [
+                        {
+                            label: 'Revenue (₹)',
+                            data: payload.trend.revenue,
+                            borderColor: '#4f46e5',
+                            backgroundColor: 'rgba(79, 70, 229, 0.12)',
+                            fill: true,
+                            tension: 0.32,
+                            borderWidth: 2.5,
+                            pointRadius: 3
+                        },
+                        {
+                            label: 'Gross Profit (₹)',
+                            data: payload.trend.profit,
+                            borderColor: '#047857',
+                            backgroundColor: 'rgba(4, 120, 87, 0.08)',
+                            fill: true,
+                            tension: 0.32,
+                            borderWidth: 2.5,
+                            pointRadius: 3
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    interaction: { mode: 'index', intersect: false },
+                    plugins: {
+                        legend: { position: 'top', align: 'end' }
+                    },
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            ticks: {
+                                callback: function (val) { return '₹' + val.toLocaleString('en-IN'); }
+                            }
+                        }
+                    }
+                }
+            });
+        }
+
+        var statusCanvas = document.getElementById('orderStatusChart');
+        var totalStatusCount = payload.status.counts.reduce(function (a, b) { return a + b; }, 0);
+        if (statusCanvas && totalStatusCount > 0) {
+            new Chart(statusCanvas, {
+                type: 'doughnut',
+                data: {
+                    labels: payload.status.labels,
+                    datasets: [{
+                        data: payload.status.counts,
+                        backgroundColor: ['#047857', '#f59e0b', '#e11d48'],
+                        borderWidth: 0
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    cutout: '66%',
+                    plugins: {
+                        legend: { display: false }
+                    }
+                }
+            });
+        }
+    })();
+</script>
+{% endblock %}

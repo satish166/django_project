@@ -238,8 +238,8 @@
                 <p class="footer-copy">Modern curated essentials built with Django.</p>
             </div>
             <div class="footer-links">
-                <a href="{% url 'home' %}">Home</a>
-                <a href="#catalog-section">Shop</a>
+                <a href="{% if request.user.is_authenticated %}{% url 'dashboard' %}{% else %}{% url 'home' %}{% endif %}">Home</a>
+                <a href="{% url 'shop' %}">Shop</a>
                 <a href="#catalog-filters">Categories</a>
                 {% if request.user.is_authenticated %}
                 <a href="{% url 'dashboard' %}">Dashboard</a>

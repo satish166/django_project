@@ -1,0 +1,138 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}Data Analytics | Verve Store{% endblock %}</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
+        rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="{% static 'css/analytics.css' %}">
+    {% block extra_css %}{% endblock %}
+</head>
+
+<body class="da-body">
+    <input type="checkbox" id="analytics-nav-toggle" class="da-drawer-toggle" aria-hidden="true">
+
+    <div class="da-shell">
+        <label for="analytics-nav-toggle" class="da-backdrop" aria-label="Close navigation"></label>
+
+        <aside class="da-sidebar" aria-label="Analytics navigation">
+            <a href="{% url 'analytics:sales-overview' %}" class="da-brand">
+                <span class="da-brand-mark" aria-hidden="true">
+                    <i class="bi bi-graph-up-arrow"></i>
+                </span>
+                <span>
+                    <span class="da-brand-title">Verve Analytics</span>
+                    <span class="da-brand-sub">Data Intelligence</span>
+                </span>
+            </a>
+
+            <div class="da-nav-section-label">DA Pages (6)</div>
+            <nav class="da-nav">
+                <a href="{% url 'analytics:sales-overview' %}"
+                    class="da-nav-link {% if active_page == 'overview' %}is-active{% endif %}">
+                    <span class="da-nav-link-main">
+                        <i class="bi bi-speedometer2" aria-hidden="true"></i>
+                        <span>Sales Overview</span>
+                    </span>
+                </a>
+
+                <span class="da-nav-link is-disabled" aria-disabled="true" title="Coming in Step 3">
+                    <span class="da-nav-link-main">
+                        <i class="bi bi-calendar3" aria-hidden="true"></i>
+                        <span>Sales Reports</span>
+                    </span>
+                    <span class="da-soon-pill">Next</span>
+                </span>
+
+                <span class="da-nav-link is-disabled" aria-disabled="true" title="Coming in Step 4">
+                    <span class="da-nav-link-main">
+                        <i class="bi bi-trophy" aria-hidden="true"></i>
+                        <span>Best Selling Products</span>
+                    </span>
+                    <span class="da-soon-pill">Soon</span>
+                </span>
+
+                <span class="da-nav-link is-disabled" aria-disabled="true" title="Coming in Step 5">
+                    <span class="da-nav-link-main">
+                        <i class="bi bi-people" aria-hidden="true"></i>
+                        <span>Customer Analytics</span>
+                    </span>
+                    <span class="da-soon-pill">Soon</span>
+                </span>
+
+                <span class="da-nav-link is-disabled" aria-disabled="true" title="Coming in Step 6">
+                    <span class="da-nav-link-main">
+                        <i class="bi bi-grid-1x2" aria-hidden="true"></i>
+                        <span>Category-wise Sales</span>
+                    </span>
+                    <span class="da-soon-pill">Soon</span>
+                </span>
+
+                <span class="da-nav-link is-disabled" aria-disabled="true" title="Coming in Step 7">
+                    <span class="da-nav-link-main">
+                        <i class="bi bi-cash-stack" aria-hidden="true"></i>
+                        <span>Profit &amp; Revenue</span>
+                    </span>
+                    <span class="da-soon-pill">Soon</span>
+                </span>
+            </nav>
+
+            <div class="da-sidebar-footer">
+                <a href="{% url 'home' %}" class="da-nav-link">
+                    <span class="da-nav-link-main">
+                        <i class="bi bi-house" aria-hidden="true"></i>
+                        <span>Home Dashboard</span>
+                    </span>
+                </a>
+                <a href="{% url 'shop' %}" class="da-nav-link">
+                    <span class="da-nav-link-main">
+                        <i class="bi bi-shop" aria-hidden="true"></i>
+                        <span>Open Shop (PLP)</span>
+                    </span>
+                </a>
+                <a href="/admin/" class="da-nav-link">
+                    <span class="da-nav-link-main">
+                        <i class="bi bi-shield-lock" aria-hidden="true"></i>
+                        <span>Django Admin</span>
+                    </span>
+                </a>
+            </div>
+        </aside>
+
+        <div class="da-main">
+            <header class="da-topbar">
+                <div class="da-topbar-left">
+                    <label for="analytics-nav-toggle" class="da-menu-btn" aria-label="Open navigation">
+                        <i class="bi bi-list" aria-hidden="true"></i>
+                    </label>
+                    <div>
+                        <h1 class="da-page-title">{% block page_title %}Sales Overview Dashboard{% endblock %}</h1>
+                        <p class="da-page-subtitle">{% block page_subtitle %}Real-time summary of store sales, orders, customers, and profit.{% endblock %}</p>
+                    </div>
+                </div>
+
+                <div class="da-topbar-actions">
+                    <a href="{% url 'home' %}" class="da-btn-outline">
+                        <i class="bi bi-bag" aria-hidden="true"></i>
+                        <span>Storefront</span>
+                    </a>
+                </div>
+            </header>
+
+            <main class="da-content">
+                {% block content %}{% endblock %}
+            </main>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+    {% block extra_js %}{% endblock %}
+</body>
+
+</html>

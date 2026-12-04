@@ -1,7 +1,7 @@
 {% extends 'products/base_store.html' %}
 {% load static %}
 
-{% block title %}Product Details | Verve Store{% endblock %}
+{% block title %}{{ product.name }} | Verve Store{% endblock %}
 
 {% block body %}
 <div id="pdp-app" class="store-app">
@@ -13,67 +13,76 @@
         <div class="container">
             <!-- Breadcrumb -->
             <nav class="cart-breadcrumb" aria-label="Breadcrumb">
-                <a href="{% if request.user.is_authenticated %}{% url 'dashboard' %}{% else %}{% url 'home' %}{% endif %}">Home</a>
+                <a
+                    href="{% if request.user.is_authenticated %}{% url 'dashboard' %}{% else %}{% url 'home' %}{% endif %}">Home</a>
                 <span aria-hidden="true">/</span>
-                <a href="{% if request.user.is_authenticated %}{% url 'dashboard' %}{% else %}{% url 'home' %}{% endif %}#catalog-section">Electronics</a>
+                <a
+                    href="{% url 'shop' %}?category={{ product.category.slug }}">{{ product.category.name }}</a>
                 <span aria-hidden="true">/</span>
-                <span>Wireless Headphones</span>
+                <span>{{ product.name }}</span>
             </nav>
 
-            <!-- Static Product Detail Layout (Ready for dynamic integration) -->
+            <!-- Product Detail Layout -->
             <section class="pdp-layout" aria-labelledby="pdp-title">
                 <div class="pdp-media-card">
-                    <img src="{% static 'images/sample-product.svg' %}" alt="Wireless Headphones" class="pdp-main-img">
+                    {% if product.image %}
+                    <img src="{{ product.image }}" alt="{{ product.name }}" class="pdp-main-img">
+                    {% else %}
+                    <img src="{% static 'images/sample-product.svg' %}" alt="{{ product.name }}" class="pdp-main-img">
+                    {% endif %}
+
+                    {% if product.stock > 0 %}
                     <span class="stock-badge stock-badge-in">In Stock</span>
+                    {% else %}
+                    <span class="stock-badge stock-badge-out">Out of Stock</span>
+                    {% endif %}
                 </div>
 
                 <div class="pdp-info-card">
                     <div class="pdp-meta-row">
-                        <span class="pdp-category-pill">Electronics</span>
-                        <span class="pdp-stock-label">20 units available</span>
+                        <a href="{% url 'shop' %}?category={{ product.category.slug }}"
+                            class="pdp-category-pill">{{ product.category.name }}</a>
+                        <span class="pdp-stock-label">
+                            {% if product.stock > 0 %}
+                            {{ product.stock }} unit{{ product.stock|pluralize }} available
+                            {% else %}
+                            Currently out of stock
+                            {% endif %}
+                        </span>
                     </div>
 
-                    <h1 id="pdp-title" class="pdp-title">Wireless Headphones</h1>
+                    <h1 id="pdp-title" class="pdp-title">{{ product.name }}</h1>
 
                     <div class="pdp-price-row">
-                        <span class="pdp-price">₹1999.00</span>
+                        <span class="pdp-price">₹{{ product.price }}</span>
                         <span class="pdp-tax-note">Inclusive of all taxes · Free standard shipping</span>
                     </div>
 
                     <div class="pdp-description-box">
                         <h2 class="pdp-section-label">Product Overview</h2>
-                        <p class="pdp-description">
-                            Experience crisp, balanced wireless audio with lightweight cushioned earcups, fast USB-C
-                            charging, and all-day comfort designed for work and travel.
-                        </p>
+                        <p class="pdp-description">{{ product.description }}</p>
                     </div>
 
-                    <div class="pdp-cart-form">
+                    <form method="POST" action="{% url 'add-to-cart' product.id %}" class="pdp-cart-form">
+                        {% csrf_token %}
                         <div class="pdp-qty-group">
-                            <span class="pdp-qty-label">Quantity</span>
-                            <div class="qty-stepper" aria-label="Quantity selector">
-                                <button type="button" class="qty-btn" aria-label="Decrease quantity">
-                                    <i class="bi bi-dash" aria-hidden="true"></i>
-                                </button>
-                                <span class="qty-value">1</span>
-                                <button type="button" class="qty-btn" aria-label="Increase quantity">
-                                    <i class="bi bi-plus" aria-hidden="true"></i>
-                                </button>
-                            </div>
+                            <label for="pdp-qty-input" class="pdp-qty-label">Quantity</label>
+                            <input type="number" id="pdp-qty-input" name="quantity" class="pdp-qty-input" value="1"
+                                min="1" {% if product.stock > 0 %}max="{{ product.stock }}"{% else %}max="1" disabled{% endif %}>
                         </div>
 
                         <div class="pdp-action-row">
-                            <button type="button" class="btn-primary-store pdp-add-btn">
+                            <button type="submit" class="btn-primary-store pdp-add-btn" {% if product.stock <= 0 %}disabled{% endif %}>
                                 <i class="bi bi-bag-plus" aria-hidden="true"></i>
-                                <span>Add to Cart</span>
+                                <span>{% if product.stock > 0 %}Add to Cart{% else %}Out of Stock{% endif %}</span>
                             </button>
-                            <a href="{% if request.user.is_authenticated %}{% url 'dashboard' %}{% else %}{% url 'home' %}{% endif %}#catalog-section"
+                            <a href="{% url 'shop' %}"
                                 class="btn-secondary-store">
                                 <i class="bi bi-arrow-left" aria-hidden="true"></i>
                                 <span>Back to Catalog</span>
                             </a>
                         </div>
-                    </div>
+                    </form>
 
                     <ul class="pdp-highlights">
                         <li><i class="bi bi-shield-check" aria-hidden="true"></i> Quality verified product</li>
@@ -87,14 +96,15 @@
             <section class="pdp-related-section" aria-labelledby="related-heading">
                 <div class="pdp-related-header">
                     <h2 id="related-heading" class="pdp-related-title">Related Products</h2>
-                    <a href="{% if request.user.is_authenticated %}{% url 'dashboard' %}{% else %}{% url 'home' %}{% endif %}#catalog-section"
+                    <a href="{% url 'shop' %}"
                         class="text-action-btn">View All</a>
                 </div>
 
                 <div class="product-grid">
                     <article class="product-card">
                         <div class="product-card-media">
-                            <img class="product-card-img" src="{% static 'images/sample-product.svg' %}" alt="Laptop Stand">
+                            <img class="product-card-img" src="{% static 'images/sample-product.svg' %}"
+                                alt="Laptop Stand">
                             <span class="stock-badge stock-badge-in">In Stock</span>
                         </div>
                         <div class="product-card-body">
@@ -119,7 +129,8 @@
 
                     <article class="product-card">
                         <div class="product-card-media">
-                            <img class="product-card-img" src="{% static 'images/sample-product.svg' %}" alt="Ceramic Coffee Mug">
+                            <img class="product-card-img" src="{% static 'images/sample-product.svg' %}"
+                                alt="Ceramic Coffee Mug">
                             <span class="stock-badge stock-badge-in">In Stock</span>
                         </div>
                         <div class="product-card-body">
@@ -153,8 +164,10 @@
                 <p class="footer-copy">Modern curated essentials built with Django.</p>
             </div>
             <div class="footer-links">
-                <a href="{% if request.user.is_authenticated %}{% url 'dashboard' %}{% else %}{% url 'home' %}{% endif %}">Home</a>
-                <a href="{% if request.user.is_authenticated %}{% url 'dashboard' %}{% else %}{% url 'home' %}{% endif %}#catalog-section">Shop</a>
+                <a
+                    href="{% if request.user.is_authenticated %}{% url 'dashboard' %}{% else %}{% url 'home' %}{% endif %}">Home</a>
+                <a
+                    href="{% url 'shop' %}">Shop</a>
                 <a href="{% url 'cart' %}">Cart</a>
             </div>
         </div>

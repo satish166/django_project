@@ -3,22 +3,25 @@ from urllib.parse import urlencode
 
 from django.contrib import messages
 from django.core.paginator import Paginator
-from django.db.models import Count, Q
+from django.db.models import Q, Sum
 from django.http import JsonResponse
-from django.shortcuts import redirect, render
+from django.shortcuts import get_object_or_404, redirect, render
 from django.template.loader import render_to_string
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_POST
 from rest_framework import generics
-from .models import Category, Product
+from .models import Category, Order, Product
 from .serializers import CategorySerializer, ProductSerializer
 from .services import (
     add_product_to_cart,
     clear_cart_entries,
     get_cart_summary,
+    get_store_categories,
+    get_store_header_context,
     remove_cart_entry,
     update_cart_entry,
 )
+
 
 PLP_PAGE_SIZE = 12
 
@@ -124,9 +127,7 @@ def get_plp_context(request=None):
     page_obj = paginator.get_page(params.get('page', 1))
     page_range = paginator.get_elided_page_range(page_obj.number, on_each_side=1, on_ends=1)
 
-    categories = Category.objects.annotate(
-        active_product_count=Count('products', filter=Q(products__available=True))
-    ).order_by('id')
+    categories = get_store_categories()
 
     query_params = {}
     if selected_category != 'all':
@@ -168,6 +169,57 @@ def render_plp_response(request, template_name='products/product_list.html'):
     context = get_plp_context(request)
     if request.headers.get('x-requested-with') == 'XMLHttpRequest':
         return render(request, 'products/partials/catalog_results.html', context)
+    context.update(get_store_header_context(request, header_categories=context['categories']))
+    return render(request, template_name, context)
+
+
+def get_home_dashboard_context(request):
+    """Build Home Dashboard context tailored for authenticated vs guest visitors."""
+    categories = get_store_categories()
+    context = get_store_header_context(request, header_categories=categories)
+
+    active_products = Product.objects.filter(available=True).select_related('category')
+    featured_products = active_products.order_by('-stock', 'id')[:4]
+
+    context.update({
+        'categories': categories,
+        'categories_count': categories.count(),
+        'total_products_count': active_products.count(),
+        'featured_products': featured_products,
+        'user_orders_count': 0,
+        'user_completed_orders_count': 0,
+        'user_total_spent': Decimal('0.00'),
+        'user_recent_orders': [],
+        'store_analytics': None,
+    })
+
+    user = getattr(request, 'user', None)
+    if user is not None and user.is_authenticated:
+        user_orders = Order.objects.filter(user=user).annotate(
+            items_count=Sum('items__quantity')
+        )
+        completed_user_orders = user_orders.filter(status=Order.STATUS_COMPLETED)
+        total_spent = (
+            completed_user_orders.aggregate(total=Sum('total_amount'))['total']
+            or Decimal('0.00')
+        )
+        context.update({
+            'user_orders_count': user_orders.count(),
+            'user_completed_orders_count': completed_user_orders.count(),
+            'user_total_spent': total_spent,
+            'user_recent_orders': list(user_orders.order_by('-created_at', '-id')[:5]),
+        })
+
+        if user.is_staff:
+            from analytics_app.services import get_sales_overview_context
+            context['store_analytics'] = get_sales_overview_context('all')
+
+    return context
+
+
+def home_dashboard_view(request, template_name='products/home_dashboard.html'):
+    """Render the initial role-aware Home Dashboard before navigating to the Shop PLP."""
+    context = get_home_dashboard_context(request)
     return render(request, template_name, context)
 
 
@@ -212,14 +264,21 @@ def _cart_json_response(request, message, status=200, ok=True):
     return JsonResponse(payload, status=status)
 
 
-# Static Product Detail Page (ready for user's dynamic implementation)
+# Product Detail Page
 def product_detail_view(request, pk=None):
-    return render(request, 'products/product_detail.html')
+    product = get_object_or_404(
+        Product.objects.select_related('category'),
+        pk=pk,
+        available=True,
+    )
 
+    context = get_store_header_context(request)
+    context['product'] = product
+    return render(request, 'products/product_detail.html', context)
 
 # Shopping Cart Page
 def cart_view(request):
-    return render(request, 'products/cart.html', get_cart_summary(request))
+    return render(request, 'products/cart.html', get_store_header_context(request))
 
 
 def add_to_cart(request, product_id=None, pk=None):

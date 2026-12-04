@@ -12,7 +12,7 @@ from django.utils import timezone
 
 from .forms import RegisterForm
 from .models import EmailOTP, UserProfile
-from products_app.views import render_plp_response
+from products_app.views import home_dashboard_view
 
 logger = logging.getLogger(__name__)
 
@@ -177,7 +177,7 @@ def login_view(request):
 # Dashboard View
 # @login_required(login_url='login')
 def dashboard_view(request):
-    return render_plp_response(request, 'auth/dashboard.html')
+    return home_dashboard_view(request, template_name='auth/dashboard.html')
 
 
 # Logout View

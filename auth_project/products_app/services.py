@@ -1,5 +1,6 @@
 from decimal import Decimal
 from django.db import transaction
+from django.db.models import Count, Q
 from django.http import Http404
 from django.shortcuts import get_object_or_404
 from django.utils.text import slugify
@@ -169,6 +170,21 @@ def get_cart_summary(request):
         'cart_count': total_qty,
         'cart_subtotal': subtotal,
     }
+
+
+def get_store_categories():
+    """Return all categories ordered by id with active available product counts."""
+    return Category.objects.annotate(
+        active_product_count=Count('products', filter=Q(products__available=True))
+    ).order_by('id')
+
+
+def get_store_header_context(request, header_categories=None):
+    """Return DB categories and active cart summary for templates using the store header."""
+    categories = header_categories if header_categories is not None else get_store_categories()
+    context = {'header_categories': categories}
+    context.update(get_cart_summary(request))
+    return context
 
 
 def merge_session_cart_into_user(request, user):

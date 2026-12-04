@@ -25,9 +25,9 @@
 
         <nav class="primary-nav" aria-label="Primary navigation">
             <a href="{% if request.user.is_authenticated %}{% url 'dashboard' %}{% else %}{% url 'home' %}{% endif %}"
-                class="nav-link {% if request.resolver_match.url_name != 'cart' %}is-active{% endif %}">Home</a>
-            <a href="{% if request.user.is_authenticated %}{% url 'dashboard' %}{% else %}{% url 'home' %}{% endif %}#catalog-section"
-                class="nav-link">Shop</a>
+                class="nav-link {% if request.resolver_match.url_name == 'home' or request.resolver_match.url_name == 'dashboard' %}is-active{% endif %}">Home</a>
+            <a href="{% url 'shop' %}"
+                class="nav-link {% if request.resolver_match.url_name == 'shop' or request.resolver_match.url_name == 'product_list' or request.resolver_match.url_name == 'product-detail-page' %}is-active{% endif %}">Shop</a>
 
             <details class="nav-dropdown" id="nav-categories-dropdown">
                 <summary class="nav-link nav-dropdown-trigger">
@@ -35,14 +35,14 @@
                     <i class="bi bi-chevron-down" aria-hidden="true"></i>
                 </summary>
                 <div class="nav-dropdown-menu" role="menu" aria-label="Product categories">
-                    <a href="{% if request.user.is_authenticated %}{% url 'dashboard' %}{% else %}{% url 'home' %}{% endif %}#catalog-section"
+                    <a href="{% url 'shop' %}"
                         class="dropdown-item {% if not selected_category or selected_category == 'all' %}is-active{% endif %}"
                         data-category="all" role="menuitem">
                         <span>All Products</span>
                         <i class="bi bi-arrow-right-short" aria-hidden="true"></i>
                     </a>
                     {% for category in header_categories %}
-                    <a href="{% if request.user.is_authenticated %}{% url 'dashboard' %}{% else %}{% url 'home' %}{% endif %}?category={{ category.slug }}#catalog-section"
+                    <a href="{% url 'shop' %}?category={{ category.slug }}"
                         class="dropdown-item {% if selected_category == category.slug %}is-active{% endif %}"
                         data-category="{{ category.slug }}" role="menuitem">
                         <span>{{ category.name }}</span>
@@ -51,10 +51,11 @@
                     {% endfor %}
                 </div>
             </details>
+            <a href="{% url 'analytics:sales-overview' %}" class="nav-link">Analytics</a>
         </nav>
 
         <form class="header-search" id="header-search-form" method="get"
-            action="{% if request.user.is_authenticated %}{% url 'dashboard' %}{% else %}{% url 'home' %}{% endif %}#catalog-section"
+            action="{% url 'shop' %}"
             role="search" aria-label="Search products">
             <span class="search-icon" aria-hidden="true">
                 <i class="bi bi-search"></i>
@@ -87,6 +88,10 @@
                         <i class="bi bi-bag-heart" aria-hidden="true"></i>
                         <span>My Storefront</span>
                     </a>
+                    <a href="{% url 'analytics:sales-overview' %}" class="dropdown-item" role="menuitem">
+                        <i class="bi bi-graph-up-arrow" aria-hidden="true"></i>
+                        <span>Analytics Dashboard</span>
+                    </a>
                     <a href="{% url 'cart' %}" class="dropdown-item" role="menuitem">
                         <i class="bi bi-bag" aria-hidden="true"></i>
                         <span class="js-nav-cart-label">Shopping Cart ({{ cart_count|default:0 }})</span>
@@ -104,8 +109,8 @@
             </a>
             {% endif %}
 
-            <a href="{% if request.user.is_authenticated %}{% url 'dashboard' %}{% else %}{% url 'home' %}{% endif %}#catalog-section"
-                class="icon-action-btn" aria-label="Wishlist" title="Wishlist">
+            <a href="{% url 'shop' %}"
+                class="icon-action-btn" aria-label="Wishlist" title="Shop Catalog">
                 <i class="bi bi-heart" aria-hidden="true"></i>
             </a>
 
@@ -126,14 +131,18 @@
         </div>
         <nav class="mobile-nav-links" aria-label="Mobile navigation">
             <a href="{% if request.user.is_authenticated %}{% url 'dashboard' %}{% else %}{% url 'home' %}{% endif %}"
-                class="mobile-nav-item {% if request.resolver_match.url_name != 'cart' %}is-active{% endif %}">
+                class="mobile-nav-item {% if request.resolver_match.url_name == 'home' or request.resolver_match.url_name == 'dashboard' %}is-active{% endif %}">
                 <i class="bi bi-house" aria-hidden="true"></i>
                 <span>Home</span>
             </a>
-            <a href="{% if request.user.is_authenticated %}{% url 'dashboard' %}{% else %}{% url 'home' %}{% endif %}#catalog-section"
-                class="mobile-nav-item">
+            <a href="{% url 'shop' %}"
+                class="mobile-nav-item {% if request.resolver_match.url_name == 'shop' or request.resolver_match.url_name == 'product_list' %}is-active{% endif %}">
                 <i class="bi bi-bag-check" aria-hidden="true"></i>
                 <span>Shop All Products</span>
+            </a>
+            <a href="{% url 'analytics:sales-overview' %}" class="mobile-nav-item">
+                <i class="bi bi-graph-up-arrow" aria-hidden="true"></i>
+                <span>Analytics</span>
             </a>
             <a href="{% url 'cart' %}"
                 class="mobile-nav-item {% if request.resolver_match.url_name == 'cart' %}is-active{% endif %}">
