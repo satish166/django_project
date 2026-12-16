@@ -1,0 +1,49 @@
+{% if request.user.is_authenticated %}
+<link href="https://cdn.jsdelivr.net/npm/@n8n/chat/dist/style.css" rel="stylesheet" />
+<script type="module">
+  import { createChat } from 'https://cdn.jsdelivr.net/npm/@n8n/chat/dist/chat.bundle.es.js';
+
+  const WEBHOOK = 'https://satish16.app.n8n.cloud/webhook/5c1b56b5-2745-4332-9b4b-8a30fde3e149/chat';
+  const getCsrf = () => {
+    const match = document.cookie.match(/(?:^|;\s*)csrftoken=([^;]+)/);
+    return match ? decodeURIComponent(match[1]) : '';
+  };
+
+  async function fetchToken() {
+    try {
+      const r = await fetch('/api/agent/token/', {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: {
+          'X-CSRFToken': getCsrf(),
+          'Content-Type': 'application/json',
+        },
+      });
+      if (!r.ok) return null;
+      const data = await r.json();
+      return data.token || null;
+    } catch (err) {
+      return null;
+    }
+  }
+
+  let app = null;
+  async function mountChat() {
+    const token = await fetchToken();
+    if (!token) return;
+    if (app && typeof app.unmount === 'function') {
+      app.unmount();
+    }
+    app = createChat({
+      webhookUrl: WEBHOOK,
+      mode: 'window',
+      loadPreviousSession: true,
+      metadata: { token },
+      initialMessages: ['Hi! I am the Verve Store assistant. How can I help you today?'],
+    });
+  }
+
+  mountChat();
+  setInterval(mountChat, 12 * 60 * 1000);
+</script>
+{% endif %}

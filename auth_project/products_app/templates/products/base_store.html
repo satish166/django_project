@@ -38,6 +38,7 @@
     data-login-url="{% url 'login' %}">
     {% block body %}{% endblock %}
     {% include 'products/partials/image_search_modal.html' %}
+    {% include 'products/partials/n8n_chat_widget.html' %}
     <div id="toast-region" class="toast-region" aria-live="polite" aria-atomic="true">
         {% if messages %}
         {% for message in messages %}
