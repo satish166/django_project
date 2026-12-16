@@ -1,7 +1,35 @@
 {% extends 'products/base_store.html' %}
 {% load static %}
 
-{% block title %}{% if request.user.is_authenticated %}Dashboard{% else %}Home{% endif %} | Verve Store{% endblock %}
+{% block title %}{% if request.user.is_authenticated %}Dashboard{% else %}Home{% endif %} | {{ site_settings.site_name|default:"Verve Store" }}{% endblock %}
+{% block meta_description %}Discover curated everyday essentials, desk gear, electronics, and trending picks at Verve Store with estimated delivery dates and COD checkout.{% endblock %}
+{% block og_title %}{{ site_settings.site_name|default:"Verve Store" }} — Curated Essentials &amp; Trending Products{% endblock %}
+{% block twitter_title %}{{ site_settings.site_name|default:"Verve Store" }} — Curated Essentials &amp; Trending Products{% endblock %}
+{% block canonical_url %}{{ request.scheme }}://{{ request.get_host }}{% url 'home' %}{% endblock %}
+{% block structured_data %}
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "Organization",
+      "name": "{{ site_settings.site_name|default:'Verve Store'|escapejs }}",
+      "url": "{{ request.scheme }}://{{ request.get_host }}/"
+    },
+    {
+      "@type": "WebSite",
+      "name": "{{ site_settings.site_name|default:'Verve Store'|escapejs }}",
+      "url": "{{ request.scheme }}://{{ request.get_host }}/",
+      "potentialAction": {
+        "@type": "SearchAction",
+        "target": "{{ request.scheme }}://{{ request.get_host }}{% url 'shop' %}?q={search_term_string}",
+        "query-input": "required name=search_term_string"
+      }
+    }
+  ]
+}
+</script>
+{% endblock %}
 
 {% block body %}
 <div id="home-dashboard-app" class="store-app">
@@ -251,9 +279,9 @@
                         <div class="trending-card-media">
                             <a href="{% url 'product-detail-page' product.pk %}" class="trending-card-media-link">
                                 {% if product.image %}
-                                <img class="trending-card-img" src="{{ product.image }}" alt="{{ product.name }}">
+                                <img class="trending-card-img" src="{{ product.image }}" alt="{{ product.name }}" loading="lazy" decoding="async">
                                 {% else %}
-                                <img class="trending-card-img" src="{% static 'images/sample-product.svg' %}" alt="{{ product.name }}">
+                                <img class="trending-card-img" src="{% static 'images/sample-product.svg' %}" alt="{{ product.name }}" loading="lazy" decoding="async">
                                 {% endif %}
                             </a>
 
@@ -426,10 +454,10 @@
                         <div class="product-card-media">
                             <a href="{% url 'product-detail-page' product.id %}" class="product-card-media-link">
                                 {% if product.image %}
-                                <img class="product-card-img" src="{{ product.image }}" alt="{{ product.name }}">
+                                <img class="product-card-img" src="{{ product.image }}" alt="{{ product.name }}" loading="lazy" decoding="async">
                                 {% else %}
                                 <img class="product-card-img" src="{% static 'images/sample-product.svg' %}"
-                                    alt="{{ product.name }}">
+                                    alt="{{ product.name }}" loading="lazy" decoding="async">
                                 {% endif %}
                             </a>
                             {% if product.stock > 0 %}

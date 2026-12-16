@@ -16,6 +16,7 @@ Including another URLconf
 """
 from django.contrib import admin
 from django.urls import include, path
+from products_app.seo_views import robots_txt_view, sitemap_xml_view
 from products_app.views import (
     add_to_cart,
     cart_view,
@@ -50,5 +51,7 @@ urlpatterns = [
     path('wishlist/clear/', clear_wishlist, name='clear-wishlist'),
     path('', include('products_app.order_urls')),
     path('shop/search-image/', image_search_view, name='image-search'),
+    path('robots.txt', robots_txt_view, name='robots-txt'),
+    path('sitemap.xml', sitemap_xml_view, name='sitemap-xml'),
 
 ]

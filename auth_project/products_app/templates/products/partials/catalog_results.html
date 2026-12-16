@@ -37,10 +37,10 @@
             <div class="product-card-media">
                 <a href="{% url 'product-detail-page' product.id %}" class="product-card-media-link">
                     {% if product.image %}
-                    <img class="product-card-img" src="{{ product.image }}" alt="{{ product.name }}">
+                    <img class="product-card-img" src="{{ product.image }}" alt="{{ product.name }}" loading="lazy" decoding="async">
                     {% else %}
                     <img class="product-card-img" src="{% static 'images/sample-product.svg' %}"
-                        alt="{{ product.name }}">
+                        alt="{{ product.name }}" loading="lazy" decoding="async">
                     {% endif %}
                 </a>
                 {% if product.stock > 0 %}

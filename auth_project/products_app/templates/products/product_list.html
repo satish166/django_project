@@ -1,7 +1,13 @@
 {% extends 'products/base_store.html' %}
 {% load static %}
 
-{% block title %}Shop Products | Verve Store{% endblock %}
+{% block title %}Shop Products | {{ site_settings.site_name|default:"Verve Store" }}{% endblock %}
+{% block meta_description %}Browse {{ total_products_count }} curated products across {{ categories_count }} categories at Verve Store. Filter by category, price, and availability.{% endblock %}
+{% block og_title %}Shop Products | {{ site_settings.site_name|default:"Verve Store" }}{% endblock %}
+{% block og_description %}Browse {{ total_products_count }} curated products across {{ categories_count }} categories at Verve Store.{% endblock %}
+{% block twitter_title %}Shop Products | {{ site_settings.site_name|default:"Verve Store" }}{% endblock %}
+{% block twitter_description %}Browse {{ total_products_count }} curated products across {{ categories_count }} categories at Verve Store.{% endblock %}
+{% block canonical_url %}{{ request.scheme }}://{{ request.get_host }}{% url 'shop' %}{% endblock %}
 
 {% block body %}
 <div id="plp-app" class="store-app">
@@ -10,6 +16,7 @@
 
     {% include 'products/partials/store_header.html' %}
 
+    <main id="main-content">
     <!-- Hero Banner -->
     <section class="hero-section" aria-labelledby="hero-heading">
         <div class="container hero-grid">
@@ -75,8 +82,8 @@
         </div>
     </section>
 
-    <!-- Main Product Listing Section (Static UI) -->
-    <main id="catalog-section" class="catalog-section">
+    <!-- Main Product Listing Section -->
+    <div id="catalog-section" class="catalog-section">
         <div class="container catalog-layout">
             <!-- Mobile Filter Backdrop -->
             <label for="mobile-filter-toggle" class="filter-backdrop" aria-label="Close filters"></label>
@@ -228,6 +235,7 @@
 
             </div>
         </div>
+    </div>
     </main>
 
     {% include 'products/partials/store_footer.html' %}

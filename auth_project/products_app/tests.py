@@ -1532,6 +1532,80 @@ class TrendingCronTests(TestCase):
         self.assertContains(refresh_res, 'Refresh Trending Now')
 
 
+class SeoAndMinifiedAssetsTests(TestCase):
+    def setUp(self):
+        self.cat = Category.objects.create(name='Desk Gear', slug='desk-gear')
+        self.product = Product.objects.create(
+            category=self.cat,
+            name='Minimal Desk Clock',
+            price=Decimal('1299.00'),
+            cost_price=Decimal('600.00'),
+            description='Silent matte aluminum desk clock with warm LED backlight.',
+            stock=7,
+            available=True,
+        )
+        self.hidden_product = Product.objects.create(
+            category=self.cat,
+            name='Archived Clock',
+            price=Decimal('999.00'),
+            description='Unavailable item',
+            stock=0,
+            available=False,
+        )
+
+    def test_robots_txt_and_sitemap_xml(self):
+        robots_res = self.client.get(reverse('robots-txt'))
+        self.assertEqual(robots_res.status_code, 200)
+        self.assertIn('text/plain', robots_res['Content-Type'])
+        self.assertContains(robots_res, 'Disallow: /admin/')
+        self.assertContains(robots_res, 'Disallow: /checkout/')
+        self.assertContains(robots_res, 'Sitemap:')
+        self.assertContains(robots_res, '/sitemap.xml')
+
+        sitemap_res = self.client.get(reverse('sitemap-xml'))
+        self.assertEqual(sitemap_res.status_code, 200)
+        self.assertIn('application/xml', sitemap_res['Content-Type'])
+        self.assertContains(sitemap_res, reverse('shop'))
+        self.assertContains(sitemap_res, '?category=desk-gear')
+        self.assertContains(sitemap_res, reverse('product-detail-page', args=[self.product.pk]))
+        self.assertNotContains(sitemap_res, reverse('product-detail-page', args=[self.hidden_product.pk]))
+
+    def test_public_and_private_seo_tags_and_minified_css(self):
+        home_res = self.client.get(reverse('home'))
+        self.assertEqual(home_res.status_code, 200)
+        self.assertContains(home_res, 'plp.min.css')
+        self.assertContains(home_res, 'visual_search.min.css')
+        self.assertContains(home_res, 'name="description"')
+        self.assertContains(home_res, 'rel="canonical"')
+        self.assertContains(home_res, 'application/ld+json')
+        self.assertContains(home_res, '"@type": "WebSite"')
+        self.assertEqual(home_res['X-Content-Type-Options'], 'nosniff')
+        self.assertEqual(home_res['Referrer-Policy'], 'strict-origin-when-cross-origin')
+        self.assertEqual(home_res['X-Frame-Options'], 'DENY')
+
+        # Duplicate /products/ route canonicalizes to /shop/
+        dup_res = self.client.get(reverse('product_list'))
+        self.assertContains(dup_res, '/shop/"')
+        self.assertContains(dup_res, 'id="main-content"')
+
+        pdp_res = self.client.get(reverse('product-detail-page', args=[self.product.pk]))
+        self.assertContains(pdp_res, '"@type": "Product"')
+        self.assertContains(pdp_res, '"@type": "BreadcrumbList"')
+        self.assertContains(pdp_res, 'Silent matte aluminum desk clock')
+        self.assertContains(pdp_res, 'property="og:type" content="product"')
+        self.assertContains(pdp_res, 'fetchpriority="high"')
+
+        cart_res = self.client.get(reverse('cart'))
+        self.assertContains(cart_res, 'content="noindex, nofollow"')
+
+        login_res = self.client.get(reverse('login'))
+        self.assertContains(login_res, 'auth.min.css')
+        self.assertContains(login_res, 'content="noindex, nofollow"')
+        self.assertContains(login_res, 'Login | Verve Store')
+        self.assertNotContains(login_res, 'Auth App')
+
+
+
 
 
 

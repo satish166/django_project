@@ -11,9 +11,9 @@
             <div class="product-card-media">
                 <a href="{% url 'product-detail-page' related.pk %}" class="product-card-media-link">
                     {% if related.image %}
-                    <img class="product-card-img" src="{{ related.image }}" alt="{{ related.name }}">
+                    <img class="product-card-img" src="{{ related.image }}" alt="{{ related.name }}" loading="lazy" decoding="async">
                     {% else %}
-                    <img class="product-card-img" src="{% static 'images/sample-product.svg' %}" alt="{{ related.name }}">
+                    <img class="product-card-img" src="{% static 'images/sample-product.svg' %}" alt="{{ related.name }}" loading="lazy" decoding="async">
                     {% endif %}
                 </a>
 

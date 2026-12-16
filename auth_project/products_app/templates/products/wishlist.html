@@ -2,6 +2,7 @@
 {% load static %}
 
 {% block title %}My Wishlist | Verve Store{% endblock %}
+{% block meta_robots %}noindex, nofollow{% endblock %}
 
 {% block body %}
 <div id="wishlist-app" class="store-app">
@@ -66,9 +67,9 @@
                     <div class="wishlist-card-media">
                         <a href="{% url 'product-detail-page' product.id %}" class="wishlist-media-link">
                             {% if product.image %}
-                            <img class="wishlist-card-img" src="{{ product.image }}" alt="{{ product.name }}">
+                            <img class="wishlist-card-img" src="{{ product.image }}" alt="{{ product.name }}" loading="lazy" decoding="async">
                             {% else %}
-                            <img class="wishlist-card-img" src="{% static 'images/sample-product.svg' %}" alt="{{ product.name }}">
+                            <img class="wishlist-card-img" src="{% static 'images/sample-product.svg' %}" alt="{{ product.name }}" loading="lazy" decoding="async">
                             {% endif %}
                         </a>
 

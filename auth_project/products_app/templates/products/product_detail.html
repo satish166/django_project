@@ -1,7 +1,60 @@
 {% extends 'products/base_store.html' %}
 {% load static %}
 
-{% block title %}{{ product.name }} | Verve Store{% endblock %}
+{% block title %}{{ product.name }} | {{ site_settings.site_name|default:"Verve Store" }}{% endblock %}
+{% block meta_description %}{{ product.description|truncatechars:155 }}{% endblock %}
+{% block og_type %}product{% endblock %}
+{% block og_title %}{{ product.name }} — ₹{{ product.price }} | {{ site_settings.site_name|default:"Verve Store" }}{% endblock %}
+{% block og_description %}{{ product.description|truncatechars:155 }}{% endblock %}
+{% block og_image %}{% if product.image %}<meta property="og:image" content="{{ product.image }}"><meta name="twitter:image" content="{{ product.image }}">{% endif %}{% endblock %}
+{% block twitter_title %}{{ product.name }} — ₹{{ product.price }} | {{ site_settings.site_name|default:"Verve Store" }}{% endblock %}
+{% block twitter_description %}{{ product.description|truncatechars:155 }}{% endblock %}
+{% block structured_data %}
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "Product",
+      "name": "{{ product.name|escapejs }}",
+      "description": "{{ product.description|escapejs }}",
+      "category": "{{ product.category.name|escapejs }}",
+      {% if product.image %}"image": ["{{ product.image|escapejs }}"],{% endif %}
+      "offers": {
+        "@type": "Offer",
+        "url": "{{ request.scheme }}://{{ request.get_host }}{% url 'product-detail-page' product.pk %}",
+        "priceCurrency": "INR",
+        "price": "{{ product.price }}",
+        "availability": "https://schema.org/{% if product.stock > 0 %}InStock{% else %}OutOfStock{% endif %}"
+      }
+    },
+    {
+      "@type": "BreadcrumbList",
+      "itemListElement": [
+        {
+          "@type": "ListItem",
+          "position": 1,
+          "name": "Home",
+          "item": "{{ request.scheme }}://{{ request.get_host }}{% url 'home' %}"
+        },
+        {
+          "@type": "ListItem",
+          "position": 2,
+          "name": "{{ product.category.name|escapejs }}",
+          "item": "{{ request.scheme }}://{{ request.get_host }}{% url 'shop' %}?category={{ product.category.slug|escapejs }}"
+        },
+        {
+          "@type": "ListItem",
+          "position": 3,
+          "name": "{{ product.name|escapejs }}",
+          "item": "{{ request.scheme }}://{{ request.get_host }}{% url 'product-detail-page' product.pk %}"
+        }
+      ]
+    }
+  ]
+}
+</script>
+{% endblock %}
 
 {% block body %}
 <div id="pdp-app" class="store-app">
@@ -25,9 +78,9 @@
             <section class="pdp-layout" aria-labelledby="pdp-title">
                 <div class="pdp-media-card">
                     {% if product.image %}
-                    <img src="{{ product.image }}" alt="{{ product.name }}" class="pdp-main-img">
+                    <img src="{{ product.image }}" alt="{{ product.name }}" class="pdp-main-img" fetchpriority="high" decoding="async">
                     {% else %}
-                    <img src="{% static 'images/sample-product.svg' %}" alt="{{ product.name }}" class="pdp-main-img">
+                    <img src="{% static 'images/sample-product.svg' %}" alt="{{ product.name }}" class="pdp-main-img" fetchpriority="high" decoding="async">
                     {% endif %}
 
                     {% if product.stock > 0 %}
