@@ -29,6 +29,7 @@ def robots_txt_view(request):
         'Disallow: /orders/',
         'Disallow: /wishlist/',
         'Disallow: /api/',
+        'Disallow: /ai/',
         'Disallow: /delivery-eta/',
         'Disallow: /shop/search-image/',
         f'Sitemap: {sitemap_url}',

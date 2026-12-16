@@ -17,7 +17,6 @@ from urllib.parse import parse_qs, unquote, urlparse
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
 
-
 def _load_env_file(env_path):
     """Load key=value pairs from a local .env file without overriding existing env vars."""
     if not env_path.is_file():
@@ -103,6 +102,7 @@ INSTALLED_APPS = [
     'products_app',
     'rest_framework',     
     'core',
+    'ai_assistant',
 ]
 
 AUTHENTICATION_BACKEND= [
@@ -267,3 +267,5 @@ SECURE_CONTENT_TYPE_NOSNIFF = True
 SECURE_REFERRER_POLICY = 'strict-origin-when-cross-origin'
 X_FRAME_OPTIONS = 'DENY'
 
+GEMINI_API_KEY = os.environ.get('GEMINI_API_KEY', '')
+AGENT_JWT_SECRET = os.environ.get('AGENT_JWT_SECRET', '')

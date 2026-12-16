@@ -22,6 +22,9 @@ _REQUIRED_MIGRATIONS = {
     ('auth_app', '0003_address'),
     ('core', '0001_initial'),
     ('products_app', '0008_trendingsettings_trendingproduct'),
+    ('ai_assistant', '0001_initial'),
+    ('ai_assistant', '0002_agentidempotencykey'),
+    ('ai_assistant', '0003_agentauditlog'),
 }
 _ADVISORY_LOCK_ID = 73492108
 
@@ -33,11 +36,17 @@ def _has_required_migrations(connection):
                 'SELECT app, name FROM django_migrations WHERE '
                 '(app = %s AND name = %s) OR '
                 '(app = %s AND name = %s) OR '
+                '(app = %s AND name = %s) OR '
+                '(app = %s AND name = %s) OR '
+                '(app = %s AND name = %s) OR '
                 '(app = %s AND name = %s)',
                 [
                     'auth_app', '0003_address',
                     'core', '0001_initial',
                     'products_app', '0008_trendingsettings_trendingproduct',
+                    'ai_assistant', '0001_initial',
+                    'ai_assistant', '0002_agentidempotencykey',
+                    'ai_assistant', '0003_agentauditlog',
                 ],
             )
             found = {(row[0], row[1]) for row in cursor.fetchall()}

@@ -12,7 +12,7 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.template.loader import render_to_string
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_POST
-from rest_framework import generics
+from rest_framework import generics, permissions
 from .models import Category, Order, Product, OrderItem
 from .serializers import CategorySerializer, ProductSerializer
 from .services import (
@@ -41,22 +41,39 @@ logger = logging.getLogger(__name__)
 PLP_PAGE_SIZE = 12
 
 
-# Get all products and create product
+class IsAdminUserOrReadOnly(permissions.BasePermission):
+    """Allow public read-only access while restricting writes to active staff/admin users."""
+
+    def has_permission(self, request, view):
+        if request.method in permissions.SAFE_METHODS:
+            return True
+        return bool(
+            request.user
+            and request.user.is_authenticated
+            and request.user.is_active
+            and request.user.is_staff
+        )
+
+
+# Get all products and create product (writes require admin)
 class ProductListAPI(generics.ListCreateAPIView):
-    queryset = Product.objects.all()
+    queryset = Product.objects.select_related('category').all()
     serializer_class = ProductSerializer
+    permission_classes = [IsAdminUserOrReadOnly]
 
 
-# Get single product, update and delete
+# Get single product, update and delete (writes require admin)
 class ProductDetailAPI(generics.RetrieveUpdateDestroyAPIView):
-    queryset = Product.objects.all()
+    queryset = Product.objects.select_related('category').all()
     serializer_class = ProductSerializer
+    permission_classes = [IsAdminUserOrReadOnly]
 
 
-# Get all categories and create category
+# Get all categories and create category (writes require admin)
 class CategoryListCreateAPI(generics.ListCreateAPIView):
     queryset = Category.objects.all()
     serializer_class = CategorySerializer
+    permission_classes = [IsAdminUserOrReadOnly]
 
 
 def _parse_non_negative_decimal(raw_value):

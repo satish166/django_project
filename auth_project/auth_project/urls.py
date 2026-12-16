@@ -35,6 +35,7 @@ from products_app.views import (
 urlpatterns = [
     path('admin/', admin.site.urls),
     path('auth/' , include('auth_app.urls')),
+    path('api/agent/', include('ai_assistant.agent_api_urls')),
     path('api/', include('products_app.urls')),
     path('', home_dashboard_view, name='home'),
     path('shop/', product_list_view, name='shop'),
