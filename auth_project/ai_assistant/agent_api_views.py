@@ -660,6 +660,13 @@ class AgentOrdersAPI(AgentAPIView):
         payment_method = (data.get('payment_method') or '').strip().lower()
         if payment_method not in {Order.PAYMENT_COD, Order.PAYMENT_ONLINE}:
             return agent_error('invalid_payment_method', 'payment_method must be "cod" or "online".', status=400)
+        if payment_method == Order.PAYMENT_ONLINE:
+            return agent_error(
+                'online_payment_requires_checkout',
+                'Online payment cannot be finalized in chat without completing payment. Please complete payment securely on /checkout/.',
+                status=409,
+                checkout_url='/checkout/',
+            )
 
         address_id = data.get('address_id')
         shipping_raw = data.get('shipping')

@@ -1,214 +1,555 @@
 {% if request.user.is_authenticated %}
-<link href="https://cdn.jsdelivr.net/npm/@n8n/chat/dist/style.css" rel="stylesheet" />
 <style>
-  :root {
-    --chat--font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
-    --chat--color-primary: #4f46e5;
-    --chat--color-primary-shade-50: #4338ca;
-    --chat--color-primary-shade-100: #3730a3;
-    --chat--color-secondary: #0f172a;
-    --chat--color-secondary-shade-50: #1e293b;
-    --chat--color-white: #ffffff;
-    --chat--color-light: #f8fafc;
-    --chat--color-light-shade-50: #f1f5f9;
-    --chat--color-light-shade-100: #e2e8f0;
-    --chat--color-medium: #cbd5e1;
-    --chat--color-dark: #0f172a;
-    --chat--color-disabled: #94a3b8;
-    --chat--color-typing: #64748b;
-
-    --chat--spacing: 1rem;
-    --chat--border-radius: 14px;
-    --chat--transition-duration: 0.18s;
-
-    --chat--window--width: 400px;
-    --chat--window--height: min(600px, calc(100vh - 110px));
-    --chat--window--bottom: 84px;
-    --chat--window--right: 22px;
-    --chat--window--z-index: 1090;
-    --chat--window--border: 1px solid rgba(15, 23, 42, 0.08);
-    --chat--window--border-radius: 20px;
-
-    --chat--header-height: auto;
-    --chat--header--padding: 16px 18px;
-    --chat--header--background: linear-gradient(135deg, #0f172a 0%, #1e1b4b 58%, #312e81 100%);
-    --chat--header--color: #ffffff;
-    --chat--heading--font-size: 1.05rem;
-    --chat--subtitle--font-size: 0.78rem;
-    --chat--subtitle--line-height: 1.35;
-
-    --chat--body--background: #f8fafc;
-    --chat--footer--background: #ffffff;
-    --chat--footer--color: #0f172a;
-
-    --chat--textarea--height: 46px;
-    --chat--message--font-size: 0.9rem;
-    --chat--message--padding: 11px 14px;
-    --chat--message--border-radius: 16px;
-    --chat--message-line-height: 1.5;
-    --chat--message--bot--background: #ffffff;
-    --chat--message--bot--color: #0f172a;
-    --chat--message--bot--border: 1px solid #e2e8f0;
-    --chat--message--user--background: linear-gradient(135deg, #4f46e5 0%, #3730a3 100%);
-    --chat--message--user--color: #ffffff;
-    --chat--message--user--border: none;
-    --chat--message--pre--background: rgba(15, 23, 42, 0.06);
-
-    --chat--toggle--background: linear-gradient(135deg, #0f172a 0%, #4f46e5 100%);
-    --chat--toggle--hover--background: linear-gradient(135deg, #1e293b 0%, #4338ca 100%);
-    --chat--toggle--active--background: linear-gradient(135deg, #0f172a 0%, #3730a3 100%);
-    --chat--toggle--color: #ffffff;
-    --chat--toggle--size: 56px;
+  .vv-chat {
+    position: fixed;
+    right: 22px;
+    bottom: 22px;
+    z-index: 1090;
+    font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
   }
 
-  .chat-window-wrapper {
-    z-index: 1090 !important;
-    font-family: var(--chat--font-family) !important;
+  .vv-chat *, .vv-chat *::before, .vv-chat *::after {
+    box-sizing: border-box;
   }
 
-  .chat-window-wrapper .chat-window {
-    border-radius: 20px !important;
-    box-shadow: 0 24px 64px rgba(15, 23, 42, 0.24), 0 4px 16px rgba(79, 70, 229, 0.14) !important;
-    overflow: hidden !important;
-    border: 1px solid rgba(15, 23, 42, 0.08) !important;
+  .vv-fab {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    height: 50px;
+    padding: 0 18px 0 14px;
+    border: 1px solid rgba(15, 23, 42, 0.1);
+    border-radius: 9999px;
+    background: #0f172a;
+    color: #ffffff;
+    font-family: inherit;
+    font-size: 0.88rem;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+    cursor: pointer;
+    box-shadow: 0 12px 30px rgba(15, 23, 42, 0.24), 0 2px 6px rgba(15, 23, 42, 0.12);
+    transition: transform 0.18s cubic-bezier(0.2, 0.8, 0.2, 1), box-shadow 0.18s ease, background 0.18s ease;
   }
 
-  .chat-window-wrapper .chat-header {
-    background: var(--chat--header--background) !important;
-    border-bottom: 1px solid rgba(255, 255, 255, 0.12) !important;
-    box-shadow: 0 2px 10px rgba(15, 23, 42, 0.14);
+  .vv-fab:hover {
+    transform: translateY(-2px);
+    background: #1e293b;
+    box-shadow: 0 16px 36px rgba(15, 23, 42, 0.3);
   }
 
-  .chat-window-wrapper .chat-header h1 {
-    font-weight: 800 !important;
-    letter-spacing: -0.02em;
+  .vv-fab-icon {
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    background: rgba(99, 102, 241, 0.24);
+    color: #c7d2fe;
+    font-size: 0.9rem;
+    position: relative;
+  }
+
+  .vv-fab-dot {
+    position: absolute;
+    right: -1px;
+    bottom: -1px;
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    background: #10b981;
+    border: 2px solid #0f172a;
+  }
+
+  .vv-panel {
+    position: fixed;
+    right: 22px;
+    bottom: 84px;
+    width: min(392px, calc(100vw - 24px));
+    height: min(580px, calc(100vh - 110px));
+    display: flex;
+    flex-direction: column;
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 22px;
+    box-shadow: 0 28px 64px -16px rgba(15, 23, 42, 0.26), 0 4px 18px rgba(15, 23, 42, 0.08);
+    overflow: hidden;
+    transform-origin: bottom right;
+    animation: vv-pop 0.18s cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+
+  .vv-panel[hidden] {
+    display: none;
+  }
+
+  @keyframes vv-pop {
+    from { opacity: 0; transform: translateY(10px) scale(0.97); }
+    to { opacity: 1; transform: translateY(0) scale(1); }
+  }
+
+  .vv-head {
     display: flex;
     align-items: center;
-    gap: 8px;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 14px 16px;
+    background: #ffffff;
+    border-bottom: 1px solid #f1f5f9;
   }
 
-  .chat-window-wrapper .chat-header p {
-    color: rgba(224, 231, 255, 0.88) !important;
-    margin-top: 3px !important;
+  .vv-brand {
+    display: flex;
+    align-items: center;
+    gap: 11px;
+    min-width: 0;
   }
 
-  .chat-window-wrapper .chat-window-toggle {
-    background: var(--chat--toggle--background) !important;
-    box-shadow: 0 12px 28px rgba(79, 70, 229, 0.38), 0 2px 8px rgba(15, 23, 42, 0.2) !important;
-    transition: transform 0.18s ease, box-shadow 0.18s ease !important;
+  .vv-avatar {
+    width: 38px;
+    height: 38px;
+    border-radius: 12px;
+    flex-shrink: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    background: #eef2ff;
+    color: #4f46e5;
+    font-size: 1.05rem;
+    border: 1px solid #e0e7ff;
   }
 
-  .chat-window-wrapper .chat-window-toggle:hover {
-    transform: translateY(-2px) scale(1.03);
-    box-shadow: 0 16px 34px rgba(79, 70, 229, 0.45), 0 4px 10px rgba(15, 23, 42, 0.24) !important;
+  .vv-title {
+    margin: 0;
+    font-size: 0.94rem;
+    font-weight: 800;
+    color: #0f172a;
+    letter-spacing: -0.02em;
+    line-height: 1.2;
   }
 
-  .chat-window-wrapper .chat-message-from-bot {
-    box-shadow: 0 2px 8px rgba(15, 23, 42, 0.05);
-    border-bottom-left-radius: 5px !important;
+  .vv-status {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    margin-top: 2px;
+    font-size: 0.74rem;
+    font-weight: 600;
+    color: #64748b;
   }
 
-  .chat-window-wrapper .chat-message-from-user {
-    background: var(--chat--message--user--background) !important;
-    box-shadow: 0 4px 12px rgba(79, 70, 229, 0.22);
-    border-bottom-right-radius: 5px !important;
+  .vv-status-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: #10b981;
   }
 
-  .chat-window-wrapper .chat-message a {
+  .vv-head-actions {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+  }
+
+  .vv-icon-btn {
+    width: 32px;
+    height: 32px;
+    border: none;
+    border-radius: 10px;
+    background: transparent;
+    color: #64748b;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    font-size: 0.92rem;
+    transition: background 0.14s ease, color 0.14s ease;
+  }
+
+  .vv-icon-btn:hover {
+    background: #f1f5f9;
+    color: #0f172a;
+  }
+
+  .vv-body {
+    flex: 1;
+    overflow-y: auto;
+    padding: 16px 14px;
+    background: #f8fafc;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    scroll-behavior: smooth;
+  }
+
+  .vv-welcome {
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 16px;
+    padding: 16px;
+    box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
+  }
+
+  .vv-welcome-hi {
+    margin: 0 0 4px;
+    font-size: 0.95rem;
+    font-weight: 800;
+    color: #0f172a;
+    letter-spacing: -0.015em;
+  }
+
+  .vv-welcome-sub {
+    margin: 0 0 12px;
+    font-size: 0.8rem;
+    color: #64748b;
+    line-height: 1.45;
+  }
+
+  .vv-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 7px;
+  }
+
+  .vv-chip {
+    padding: 6px 11px;
+    border-radius: 9999px;
+    border: 1px solid #e2e8f0;
+    background: #f8fafc;
+    color: #334155;
+    font-family: inherit;
+    font-size: 0.76rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: border-color 0.14s ease, background 0.14s ease, color 0.14s ease;
+  }
+
+  .vv-chip:hover {
+    border-color: #c7d2fe;
+    background: #eef2ff;
+    color: #3730a3;
+  }
+
+  .vv-msg {
+    display: flex;
+    flex-direction: column;
+    max-width: 86%;
+    gap: 5px;
+  }
+
+  .vv-msg.is-user {
+    align-self: flex-end;
+    align-items: flex-end;
+  }
+
+  .vv-msg.is-bot {
+    align-self: flex-start;
+    align-items: flex-start;
+  }
+
+  .vv-bubble {
+    padding: 10px 13px;
+    border-radius: 16px;
+    font-size: 0.86rem;
+    line-height: 1.5;
+    word-wrap: break-word;
+    overflow-wrap: anywhere;
+  }
+
+  .vv-msg.is-user .vv-bubble {
+    background: #0f172a;
+    color: #ffffff;
+    border-bottom-right-radius: 5px;
+    box-shadow: 0 4px 12px rgba(15, 23, 42, 0.16);
+  }
+
+  .vv-msg.is-bot .vv-bubble {
+    background: #ffffff;
+    color: #0f172a;
+    border: 1px solid #e2e8f0;
+    border-bottom-left-radius: 5px;
+    box-shadow: 0 2px 6px rgba(15, 23, 42, 0.04);
+  }
+
+  .vv-msg.is-error .vv-bubble {
+    background: #fff1f2;
+    color: #9f1239;
+    border-color: #fecdd3;
+  }
+
+  .vv-bubble a {
     color: #4f46e5;
     font-weight: 600;
     text-decoration: underline;
     text-underline-offset: 2px;
   }
 
-  .chat-window-wrapper .chat-input {
-    border-top: 1px solid #e2e8f0 !important;
-    padding: 10px 12px !important;
-    background: #ffffff !important;
-  }
-
-  .chat-window-wrapper .chat-inputs {
-    border: 1px solid #cbd5e1 !important;
-    border-radius: 14px !important;
-    background: #f8fafc !important;
-    padding: 2px 6px !important;
-    transition: border-color 0.15s ease, box-shadow 0.15s ease;
-  }
-
-  .chat-window-wrapper .chat-inputs:focus-within {
-    border-color: #4f46e5 !important;
-    box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.14) !important;
-    background: #ffffff !important;
-  }
-
-  .chat-window-wrapper .chat-input-send-button {
-    color: #4f46e5 !important;
-  }
-
-  .verve-nav-pill {
+  .vv-nav-pill {
     display: inline-flex;
     align-items: center;
     gap: 6px;
-    margin-top: 6px;
-    padding: 5px 10px;
-    border-radius: 999px;
-    font-size: 0.78rem;
-    font-weight: 700;
-    color: #3730a3;
+    padding: 6px 12px;
+    border-radius: 9999px;
     background: #eef2ff;
+    color: #3730a3;
     border: 1px solid #c7d2fe;
-    text-decoration: none !important;
+    font-size: 0.77rem;
+    font-weight: 700;
+    text-decoration: none;
+    transition: background 0.14s ease;
+  }
+
+  .vv-nav-pill:hover {
+    background: #e0e7ff;
+  }
+
+  .vv-typing {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 12px 15px;
+  }
+
+  .vv-typing span {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: #94a3b8;
+    animation: vv-bounce 1.2s infinite ease-in-out;
+  }
+
+  .vv-typing span:nth-child(2) { animation-delay: 0.15s; }
+  .vv-typing span:nth-child(3) { animation-delay: 0.3s; }
+
+  @keyframes vv-bounce {
+    0%, 60%, 100% { transform: translateY(0); opacity: 0.45; }
+    30% { transform: translateY(-4px); opacity: 1; }
+  }
+
+  .vv-foot {
+    padding: 10px 12px 12px;
+    background: #ffffff;
+    border-top: 1px solid #f1f5f9;
+  }
+
+  .vv-form {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 5px 5px 5px 13px;
+    border-radius: 14px;
+    border: 1px solid #cbd5e1;
+    background: #f8fafc;
+    transition: border-color 0.15s ease, box-shadow 0.15s ease, background 0.15s ease;
+  }
+
+  .vv-form:focus-within {
+    border-color: #4f46e5;
+    background: #ffffff;
+    box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.12);
+  }
+
+  .vv-input {
+    flex: 1;
+    border: none;
+    background: transparent;
+    color: #0f172a;
+    font-family: inherit;
+    font-size: 0.87rem;
+    outline: none;
+    min-width: 0;
+  }
+
+  .vv-input::placeholder {
+    color: #94a3b8;
+  }
+
+  .vv-send {
+    width: 34px;
+    height: 34px;
+    border: none;
+    border-radius: 10px;
+    background: #4f46e5;
+    color: #ffffff;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    flex-shrink: 0;
+    font-size: 0.88rem;
+    transition: background 0.14s ease, transform 0.14s ease;
+  }
+
+  .vv-send:hover:not(:disabled) {
+    background: #4338ca;
+    transform: scale(1.03);
+  }
+
+  .vv-send:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
   }
 
   @media (max-width: 520px) {
-    :root {
-      --chat--window--width: calc(100vw - 16px);
-      --chat--window--height: calc(100vh - 96px);
-      --chat--window--right: 8px;
-      --chat--window--bottom: 76px;
+    .vv-chat { right: 12px; bottom: 12px; }
+    .vv-panel {
+      right: 8px;
+      bottom: 72px;
+      width: calc(100vw - 16px);
+      height: calc(100vh - 90px);
+      border-radius: 18px;
     }
+    .vv-fab { height: 46px; padding: 0 15px 0 11px; }
   }
 </style>
-<script type="module">
-  import { createChat } from 'https://cdn.jsdelivr.net/npm/@n8n/chat/dist/chat.bundle.es.js';
+
+<div id="vv-chat-root" class="vv-chat" data-user-id="{{ request.user.pk }}">
+  <button type="button" id="vv-fab" class="vv-fab" aria-label="Open Verve AI Assistant" aria-expanded="false" aria-controls="vv-panel">
+    <span class="vv-fab-icon" aria-hidden="true">
+      <i class="bi bi-stars"></i>
+      <span class="vv-fab-dot"></span>
+    </span>
+    <span>Ask Verve</span>
+  </button>
+
+  <section id="vv-panel" class="vv-panel" role="dialog" aria-modal="false" aria-labelledby="vv-title" hidden>
+    <header class="vv-head">
+      <div class="vv-brand">
+        <span class="vv-avatar" aria-hidden="true"><i class="bi bi-stars"></i></span>
+        <div>
+          <h2 id="vv-title" class="vv-title">Verve Assistant</h2>
+          <span class="vv-status"><span class="vv-status-dot" aria-hidden="true"></span>{% if request.user.is_staff %}Admin mode · Online{% else %}Online · Shopping & Orders{% endif %}</span>
+        </div>
+      </div>
+      <div class="vv-head-actions">
+        <button type="button" id="vv-clear" class="vv-icon-btn" title="New chat" aria-label="Start new chat">
+          <i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i>
+        </button>
+        <button type="button" id="vv-close" class="vv-icon-btn" title="Close" aria-label="Close assistant">
+          <i class="bi bi-x-lg" aria-hidden="true"></i>
+        </button>
+      </div>
+    </header>
+
+    <div id="vv-body" class="vv-body" role="log" aria-live="polite">
+      <div id="vv-welcome" class="vv-welcome">
+        <p class="vv-welcome-hi">Hi {{ request.user.display_name }}! 👋</p>
+        <p class="vv-welcome-sub">Products search, live stock check, cart manage, COD orders, order tracking — ya sidha koi page open karwao.</p>
+        <div class="vv-chips">
+          {% if request.user.is_staff %}
+          <button type="button" class="vv-chip js-vv-chip" data-prompt="Show low stock items">Low stock report</button>
+          <button type="button" class="vv-chip js-vv-chip" data-prompt="List pending orders">Pending orders</button>
+          <button type="button" class="vv-chip js-vv-chip" data-prompt="Show COD risk report">COD risk report</button>
+          <button type="button" class="vv-chip js-vv-chip" data-prompt="admin orders panel kholo">Open admin</button>
+          {% else %}
+          <button type="button" class="vv-chip js-vv-chip" data-prompt="Keyboards under 4000 dikhao">Keyboards under ₹4000</button>
+          <button type="button" class="vv-chip js-vv-chip" data-prompt="What is in my cart?">My cart</button>
+          <button type="button" class="vv-chip js-vv-chip" data-prompt="Show my recent orders">My orders</button>
+          <button type="button" class="vv-chip js-vv-chip" data-prompt="checkout page kholo">Open checkout</button>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+
+    <div class="vv-foot">
+      <form id="vv-form" class="vv-form" autocomplete="off">
+        <label for="vv-input" class="sr-only">Message Verve Assistant</label>
+        <input id="vv-input" class="vv-input" type="text" maxlength="600" placeholder="Ask anything or say 'orders kholo'..." required>
+        <button id="vv-send" class="vv-send" type="submit" aria-label="Send message">
+          <i class="bi bi-arrow-up" aria-hidden="true"></i>
+        </button>
+      </form>
+    </div>
+  </section>
+</div>
+
+<script>
+(() => {
+  const root = document.getElementById('vv-chat-root');
+  if (!root) return;
 
   const WEBHOOK = 'https://satish16.app.n8n.cloud/webhook/5c1b56b5-2745-4332-9b4b-8a30fde3e149/chat';
+  const USER_ID = root.dataset.userId || 'user';
+  const SESS_KEY = `vv_chat_sid_${USER_ID}`;
+  const HIST_KEY = `vv_chat_hist_${USER_ID}`;
+  const OPEN_KEY = `vv_chat_open_${USER_ID}`;
+  const TOKEN_KEY = `vv_chat_tok_${USER_ID}`;
   const NAV_TAG_RE = /\[\[NAV:([^\]]+)\]\]/gi;
   const SAFE_NAV_RE = /^\/(?:$|shop\/?(?:\?[^\s<>"']*)?$|products\/(?:\d+\/)?$|cart\/?$|checkout\/?$|orders\/(?:\d+\/)?(?:\?status=[a-z]+)?$|wishlist\/?$|auth\/(?:profile|dashboard)\/?$|admin\/?(?:[a-z0-9_/-]*)?$)/i;
-  const NAV_STATE_KEY = 'verve_ai_last_nav_sig';
-  const REOPEN_KEY = 'verve_ai_reopen';
+
+  const fab = document.getElementById('vv-fab');
+  const panel = document.getElementById('vv-panel');
+  const body = document.getElementById('vv-body');
+  const welcome = document.getElementById('vv-welcome');
+  const form = document.getElementById('vv-form');
+  const input = document.getElementById('vv-input');
+  const sendBtn = document.getElementById('vv-send');
+  const closeBtn = document.getElementById('vv-close');
+  const clearBtn = document.getElementById('vv-clear');
+
+  let isBusy = false;
 
   const getCsrf = () => {
-    const match = document.cookie.match(/(?:^|;\s*)csrftoken=([^;]+)/);
-    return match ? decodeURIComponent(match[1]) : '';
+    const m = document.cookie.match(/(?:^|;\s*)csrftoken=([^;]+)/);
+    return m ? decodeURIComponent(m[1]) : '';
   };
 
-  async function fetchToken() {
-    try {
-      const r = await fetch('/api/agent/token/', {
-        method: 'POST',
-        credentials: 'same-origin',
-        headers: {
-          'X-CSRFToken': getCsrf(),
-          'Content-Type': 'application/json',
-        },
-      });
-      if (!r.ok) return null;
-      const data = await r.json();
-      return data.token || null;
-    } catch (err) {
-      return null;
+  const getSessionId = () => {
+    let sid = sessionStorage.getItem(SESS_KEY);
+    if (!sid) {
+      sid = `vv_${USER_ID}_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`;
+      sessionStorage.setItem(SESS_KEY, sid);
     }
-  }
+    return sid;
+  };
 
-  function isSafeInternalPath(path) {
+  const loadHistory = () => {
+    try {
+      const raw = JSON.parse(sessionStorage.getItem(HIST_KEY) || '[]');
+      return Array.isArray(raw) ? raw.slice(-30) : [];
+    } catch {
+      return [];
+    }
+  };
+
+  const saveHistory = (items) => {
+    try {
+      sessionStorage.setItem(HIST_KEY, JSON.stringify(items.slice(-30)));
+    } catch {}
+  };
+
+  const escapeHtml = (str) =>
+    String(str || '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+
+  const formatSafeMarkdown = (text) => {
+    let safe = escapeHtml(text);
+    // Bold **text**
+    safe = safe.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
+    // Inline code `text`
+    safe = safe.replace(/`([^`]+)`/g, '<code>$1</code>');
+    // Markdown links [label](/relative-or-https)
+    safe = safe.replace(/\[([^\]]+)\]\(((?:\/[^\s)]+)|(?:https:\/\/[^\s)]+))\)/g, (_, label, url) => {
+      if (url.startsWith('//')) return label;
+      const ext = url.startsWith('https://') ? ' target="_blank" rel="noopener noreferrer"' : '';
+      return `<a href="${url}"${ext}>${label}</a>`;
+    });
+    // Newlines
+    safe = safe.replace(/\n/g, '<br>');
+    return safe;
+  };
+
+  const isSafeNav = (path) => {
     if (!path || typeof path !== 'string') return false;
     const clean = path.trim();
     if (!clean.startsWith('/') || clean.startsWith('//') || clean.includes('..')) return false;
     return SAFE_NAV_RE.test(clean);
-  }
+  };
 
-  function prettyLabelForPath(path) {
+  const navLabel = (path) => {
     if (path === '/') return 'Home';
     if (path.startsWith('/orders/')) return 'Orders';
     if (path.startsWith('/cart')) return 'Cart';
@@ -220,136 +561,200 @@
     if (path.startsWith('/shop')) return 'Shop';
     if (path.startsWith('/admin')) return 'Admin';
     return 'Page';
-  }
+  };
 
-  let observerReady = false;
-  let lastBotTextSig = '';
-  let navScheduled = false;
-
-  function processBotMessageNode(msgEl, allowNavigate) {
-    if (!msgEl || msgEl.dataset.verveNavProcessed === '1') return;
-    const rawHtml = msgEl.innerHTML || '';
-    if (!rawHtml.includes('[[NAV:')) return;
-
-    const foundPaths = [];
-    const cleanedHtml = rawHtml.replace(NAV_TAG_RE, (_, rawPath) => {
-      const candidate = (rawPath || '').trim();
-      if (isSafeInternalPath(candidate)) {
-        foundPaths.push(candidate);
-      }
+  const extractNav = (text) => {
+    let navPath = null;
+    const clean = String(text || '').replace(NAV_TAG_RE, (_, raw) => {
+      const cand = (raw || '').trim();
+      if (isSafeNav(cand)) navPath = cand;
       return '';
-    });
+    }).trim();
+    return { clean, navPath };
+  };
 
-    msgEl.innerHTML = cleanedHtml;
-    msgEl.dataset.verveNavProcessed = '1';
+  const scrollBottom = () => {
+    body.scrollTop = body.scrollHeight;
+  };
 
-    if (!foundPaths.length) return;
-    const target = foundPaths[foundPaths.length - 1];
+  const appendBubble = (role, text, navPath = null, isError = false) => {
+    if (welcome) welcome.hidden = true;
+    const row = document.createElement('div');
+    row.className = `vv-msg ${role === 'user' ? 'is-user' : 'is-bot'}${isError ? ' is-error' : ''}`;
 
-    // Add a clean clickable pill inside the bubble too
-    const pill = document.createElement('a');
-    pill.href = target;
-    pill.className = 'verve-nav-pill';
-    pill.innerHTML = `<i class="bi bi-box-arrow-up-right" aria-hidden="true"></i> Open ${prettyLabelForPath(target)}`;
-    msgEl.appendChild(pill);
+    const bubble = document.createElement('div');
+    bubble.className = 'vv-bubble';
+    if (role === 'user') {
+      bubble.textContent = text;
+    } else {
+      bubble.innerHTML = formatSafeMarkdown(text);
+    }
+    row.appendChild(bubble);
 
-    if (!allowNavigate || navScheduled) return;
+    if (navPath && isSafeNav(navPath)) {
+      const pill = document.createElement('a');
+      pill.href = navPath;
+      pill.className = 'vv-nav-pill';
+      pill.innerHTML = `<i class="bi bi-arrow-up-right-circle" aria-hidden="true"></i> Open ${navLabel(navPath)}`;
+      row.appendChild(pill);
+    }
 
-    const sig = `${target}|${(msgEl.textContent || '').trim().slice(0, 80)}`;
-    if (sig === lastBotTextSig || sessionStorage.getItem(NAV_STATE_KEY) === sig) return;
-    const current = window.location.pathname + window.location.search;
-    if (current === target || current === target.replace(/\/$/, '')) return;
+    body.appendChild(row);
+    scrollBottom();
+    return row;
+  };
 
-    lastBotTextSig = sig;
-    sessionStorage.setItem(NAV_STATE_KEY, sig);
-    sessionStorage.setItem(REOPEN_KEY, '1');
-    navScheduled = true;
+  const appendTyping = () => {
+    if (welcome) welcome.hidden = true;
+    const row = document.createElement('div');
+    row.className = 'vv-msg is-bot';
+    const bubble = document.createElement('div');
+    bubble.className = 'vv-bubble vv-typing';
+    bubble.innerHTML = '<span></span><span></span><span></span>';
+    row.appendChild(bubble);
+    body.appendChild(row);
+    scrollBottom();
+    return row;
+  };
 
-    setTimeout(() => {
-      window.location.href = target;
-    }, 850);
-  }
+  let history = loadHistory();
+  history.forEach((m) => appendBubble(m.role, m.text, m.navPath || null, !!m.isError));
 
-  let navObserver = null;
-  function attachNavigationWatcher() {
-    if (navObserver) navObserver.disconnect();
-    observerReady = false;
-
-    // Strip tags in initial loaded history WITHOUT auto-navigating
-    setTimeout(() => {
-      document.querySelectorAll('.chat-message-from-bot .chat-message-markdown, .chat-message-from-bot').forEach((el) => {
-        if (el.classList.contains('chat-message-markdown') || !el.querySelector('.chat-message-markdown')) {
-          processBotMessageNode(el, false);
-        }
-      });
-      observerReady = true;
-    }, 900);
-
-    navObserver = new MutationObserver((mutations) => {
-      if (!observerReady) return;
-      for (const m of mutations) {
-        m.addedNodes.forEach((node) => {
-          if (node.nodeType !== 1) return;
-          const targets = [];
-          if (node.matches && node.matches('.chat-message-from-bot')) {
-            targets.push(node.querySelector('.chat-message-markdown') || node);
-          } else if (node.querySelectorAll) {
-            node.querySelectorAll('.chat-message-from-bot').forEach((b) => {
-              targets.push(b.querySelector('.chat-message-markdown') || b);
-            });
-          }
-          targets.forEach((el) => processBotMessageNode(el, true));
-        });
+  const getToken = async () => {
+    try {
+      const cached = JSON.parse(sessionStorage.getItem(TOKEN_KEY) || 'null');
+      if (cached && cached.token && cached.exp && Date.now() < cached.exp) {
+        return cached.token;
       }
-    });
-
-    navObserver.observe(document.body, { childList: true, subtree: true });
-  }
-
-  let app = null;
-  async function mountChat() {
-    const token = await fetchToken();
-    if (!token) return;
-    if (app && typeof app.unmount === 'function') {
-      app.unmount();
-    }
-    app = createChat({
-      webhookUrl: WEBHOOK,
-      mode: 'window',
-      loadPreviousSession: true,
-      showWelcomeScreen: false,
-      defaultLanguage: 'en',
-      metadata: { token },
-      initialMessages: [
-        'Hi {{ request.user.display_name|escapejs }}! Main Verve Store AI Assistant hoon.',
-        'Mujhse products search, cart manage, COD order, order tracking, ya koi page open karwane ke liye pooch sakte ho (jaise: "orders page kholo").',
-      ],
-      i18n: {
-        en: {
-          title: 'Verve AI Assistant',
-          subtitle: 'Live Stock · Cart · Orders · Quick Navigation',
-          footer: '',
-          getStarted: 'Start Shopping',
-          inputPlaceholder: 'Ask about products, cart, orders, or open a page...',
+    } catch {}
+    try {
+      const r = await fetch('/api/agent/token/', {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: {
+          'X-CSRFToken': getCsrf(),
+          'Content-Type': 'application/json',
         },
-      },
-    });
-
-    attachNavigationWatcher();
-
-    if (sessionStorage.getItem(REOPEN_KEY) === '1') {
-      sessionStorage.removeItem(REOPEN_KEY);
-      setTimeout(() => {
-        const toggle = document.querySelector('.chat-window-toggle');
-        const win = document.querySelector('.chat-window');
-        if (toggle && (!win || win.offsetParent === null)) {
-          toggle.click();
-        }
-      }, 300);
+      });
+      if (!r.ok) return null;
+      const data = await r.json();
+      if (!data.token) return null;
+      const ttlMs = ((data.expires_in || 900) - 180) * 1000;
+      sessionStorage.setItem(TOKEN_KEY, JSON.stringify({ token: data.token, exp: Date.now() + Math.max(60000, ttlMs) }));
+      return data.token;
+    } catch {
+      return null;
     }
-  }
+  };
 
-  mountChat();
-  setInterval(mountChat, 12 * 60 * 1000);
+  const setOpen = (open) => {
+    panel.hidden = !open;
+    fab.setAttribute('aria-expanded', open ? 'true' : 'false');
+    sessionStorage.setItem(OPEN_KEY, open ? '1' : '0');
+    if (open) {
+      getToken();
+      setTimeout(() => input && input.focus(), 50);
+    }
+  };
+
+  const sendMessage = async (rawText) => {
+    const cleanText = (rawText || '').trim();
+    if (!cleanText || isBusy) return;
+
+    isBusy = true;
+    sendBtn.disabled = true;
+    input.value = '';
+
+    appendBubble('user', cleanText);
+    history.push({ role: 'user', text: cleanText });
+    saveHistory(history);
+
+    const typingRow = appendTyping();
+
+    try {
+      const token = await getToken();
+      if (!token) {
+        typingRow.remove();
+        const errText = 'Session expired. Please reload the page to sign in again.';
+        appendBubble('bot', errText, null, true);
+        return;
+      }
+
+      const res = await fetch(WEBHOOK, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'sendMessage',
+          sessionId: getSessionId(),
+          chatInput: cleanText,
+          metadata: { token },
+        }),
+      });
+
+      const data = await res.json().catch(() => ({}));
+      typingRow.remove();
+
+      if (!res.ok) {
+        const msg = 'Assistant abhi respond nahi kar pa raha. Please thodi der baad try karo.';
+        appendBubble('bot', msg, null, true);
+        history.push({ role: 'bot', text: msg, isError: true });
+        saveHistory(history);
+        return;
+      }
+
+      const rawReply = data.output || data.text || data.message || 'Done!';
+      const { clean, navPath } = extractNav(rawReply);
+      const display = clean || (navPath ? `${navLabel(navPath)} page open kar raha hoon...` : 'Done!');
+
+      appendBubble('bot', display, navPath, false);
+      history.push({ role: 'bot', text: display, navPath: navPath || null });
+      saveHistory(history);
+
+      if (navPath) {
+        const current = window.location.pathname + window.location.search;
+        if (current !== navPath && current !== navPath.replace(/\/$/, '')) {
+          sessionStorage.setItem(OPEN_KEY, '1');
+          setTimeout(() => { window.location.href = navPath; }, 900);
+        }
+      }
+    } catch {
+      typingRow.remove();
+      const errText = 'Connection error. Please try again.';
+      appendBubble('bot', errText, null, true);
+    } finally {
+      isBusy = false;
+      sendBtn.disabled = false;
+      if (!panel.hidden) input.focus();
+    }
+  };
+
+  fab.addEventListener('click', () => setOpen(panel.hidden));
+  closeBtn.addEventListener('click', () => setOpen(false));
+  clearBtn.addEventListener('click', () => {
+    if (isBusy) return;
+    history = [];
+    sessionStorage.removeItem(HIST_KEY);
+    sessionStorage.removeItem(SESS_KEY);
+    body.querySelectorAll('.vv-msg').forEach((el) => el.remove());
+    if (welcome) welcome.hidden = false;
+  });
+
+  form.addEventListener('submit', (e) => {
+    e.preventDefault();
+    sendMessage(input.value);
+  });
+
+  root.querySelectorAll('.js-vv-chip').forEach((chip) => {
+    chip.addEventListener('click', () => sendMessage(chip.dataset.prompt || chip.textContent));
+  });
+
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && !panel.hidden) setOpen(false);
+  });
+
+  if (sessionStorage.getItem(OPEN_KEY) === '1') {
+    setOpen(true);
+  }
+})();
 </script>
 {% endif %}

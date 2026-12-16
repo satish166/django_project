@@ -466,7 +466,7 @@ class AgentAPITests(TestCase):
         self.assertEqual(stock_err.json()['error']['code'], 'stock_changed')
         self.assertEqual(stock_err.json()['error']['items'][0]['available'], 5)
 
-        # Online order creates pending payment status with no card fields
+        # Online order via chat is blocked until payment is completed on /checkout/ (no unpaid fake order)
         CartItem.objects.filter(user=self.user_a).update(quantity=1)
         online = self._json_post(
             reverse('agent-orders'),
@@ -474,10 +474,11 @@ class AgentAPITests(TestCase):
             self.token_a,
             {'HTTP_IDEMPOTENCY_KEY': 'idem-key-online-00001'},
         )
-        self.assertEqual(online.status_code, 201)
-        self.assertEqual(online.json()['order']['payment_method'], 'online')
-        self.assertEqual(online.json()['order']['payment_status'], 'pending')
-        self.assertEqual(AgentIdempotencyKey.objects.filter(user=self.user_a).count(), 2)
+        self.assertEqual(online.status_code, 409)
+        self.assertEqual(online.json()['error']['code'], 'online_payment_requires_checkout')
+        self.assertEqual(online.json()['error']['checkout_url'], '/checkout/')
+        self.assertEqual(Order.objects.count(), 1)
+        self.assertEqual(AgentIdempotencyKey.objects.filter(user=self.user_a).count(), 1)
 
     # --- 5. Phase 5 Admin APIs ---
 
