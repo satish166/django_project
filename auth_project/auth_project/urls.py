@@ -20,18 +20,21 @@ from products_app.views import (
     add_to_cart,
     cart_view,
     clear_cart,
+    clear_wishlist,
     home_dashboard_view,
     product_detail_view,
     product_list_view,
     remove_from_cart,
+    toggle_wishlist,
     update_cart_item,
+    image_search_view,
+    wishlist_view,
 )
 
 urlpatterns = [
     path('admin/', admin.site.urls),
     path('auth/' , include('auth_app.urls')),
     path('api/', include('products_app.urls')),
-    path('analytics/', include('analytics_app.urls')),
     path('', home_dashboard_view, name='home'),
     path('shop/', product_list_view, name='shop'),
     path('products/', product_list_view, name='product_list'),
@@ -42,4 +45,10 @@ urlpatterns = [
     path('cart/update/<int:item_id>/', update_cart_item, name='update-cart-item'),
     path('cart/remove/<int:item_id>/', remove_from_cart, name='remove-from-cart'),
     path('cart/clear/', clear_cart, name='clear-cart'),
+    path('wishlist/', wishlist_view, name='wishlist'),
+    path('wishlist/toggle/<int:product_id>/', toggle_wishlist, name='toggle-wishlist'),
+    path('wishlist/clear/', clear_wishlist, name='clear-wishlist'),
+    path('', include('products_app.order_urls')),
+    path('shop/search-image/', image_search_view, name='image-search'),
+
 ]

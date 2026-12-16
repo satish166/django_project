@@ -298,6 +298,24 @@ body {
     transform: translateY(-2px);
 }
 
+@media (max-width: 420px) {
+    .auth-shell {
+        padding: 1.25rem 0.75rem;
+    }
+
+    .auth-card,
+    .dash-card {
+        padding: 1.5rem 1.2rem;
+        border-radius: 18px;
+    }
+
+    .otp-input {
+        letter-spacing: 0.28em;
+        font-size: 1.25rem;
+        padding: 0.75rem 0.65rem;
+    }
+}
+
 .info-tile-label {
     font-size: 0.78rem;
     font-weight: 600;
@@ -312,6 +330,47 @@ body {
     font-weight: 600;
     color: var(--text-main);
     word-break: break-word;
+}
+
+.auth-link {
+    color: var(--brand-primary);
+    font-size: 0.84rem;
+    font-weight: 600;
+    text-decoration: none;
+    transition: color 0.15s ease;
+}
+
+.auth-link:hover,
+.auth-link:focus {
+    color: var(--brand-primary-hover);
+    text-decoration: underline;
+}
+
+.auth-utility-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    font-size: 0.84rem;
+    color: var(--text-muted);
+    margin-top: 0.95rem;
+}
+
+.password-toggle-btn {
+    background: transparent;
+    border: none;
+    color: #94a3b8;
+    padding: 0 0.85rem 0 0.35rem;
+    display: inline-flex;
+    align-items: center;
+    cursor: pointer;
+    transition: color 0.15s ease;
+}
+
+.password-toggle-btn:hover,
+.password-toggle-btn:focus {
+    color: var(--brand-primary);
+    outline: none;
 }
 
 @media (max-width: 576px) {

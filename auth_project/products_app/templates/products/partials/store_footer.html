@@ -1,0 +1,100 @@
+{% load static %}
+{% if not site_settings or site_settings.footer_enabled %}
+<footer class="site-footer" aria-label="Site footer">
+    <div class="container">
+        <div class="footer-top-grid">
+            <div class="footer-brand-col">
+                <a href="{% if request.user.is_authenticated %}{% url 'dashboard' %}{% else %}{% url 'home' %}{% endif %}"
+                    class="footer-brand-logo" aria-label="{{ site_settings.site_name|default:'Verve Store' }} Home">
+                    {% if site_settings and site_settings.logo_url %}
+                    <img src="{{ site_settings.logo_url }}" alt="{{ site_settings.site_name|default:'Verve Store' }}" class="footer-brand-img">
+                    {% else %}
+                    <span class="footer-brand-mark" aria-hidden="true">
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
+                            <path d="M5 7.5L12 3.5L19 7.5V16.5L12 20.5L5 16.5V7.5Z" stroke="currentColor" stroke-width="2"
+                                stroke-linejoin="round" />
+                            <path d="M8.5 10L12 15.5L15.5 10" stroke="currentColor" stroke-width="2" stroke-linecap="round"
+                                stroke-linejoin="round" />
+                        </svg>
+                    </span>
+                    <span class="footer-brand-name">{{ site_settings.site_name|default:"Verve Store" }}</span>
+                    {% endif %}
+                </a>
+                <p class="footer-copy">
+                    {{ site_settings.footer_description|default:"Curated everyday essentials, desk gear, and lifestyle accessories — designed for fast discovery with visual search and effortless shopping." }}
+                </p>
+                <div class="footer-badges">
+                    <span class="footer-trust-pill"><i class="bi bi-shield-check" aria-hidden="true"></i> Verified Quality</span>
+                    <span class="footer-trust-pill"><i class="bi bi-truck" aria-hidden="true"></i> Fast Dispatch</span>
+                    <span class="footer-trust-pill"><i class="bi bi-camera" aria-hidden="true"></i> Visual Search</span>
+                </div>
+            </div>
+
+            {% if footer_columns %}
+                {% for column in footer_columns|slice:":3" %}
+                <div class="footer-nav-col">
+                    <h3 class="footer-col-title">{{ column.title }}</h3>
+                    <ul class="footer-nav-list">
+                        {% for link in column.links.all %}
+                        {% if link.is_active %}
+                        <li><a href="{{ link.url }}">{{ link.title }}</a></li>
+                        {% endif %}
+                        {% endfor %}
+                    </ul>
+                </div>
+                {% endfor %}
+            {% else %}
+            <div class="footer-nav-col">
+                <h3 class="footer-col-title">Shop &amp; Discover</h3>
+                <ul class="footer-nav-list">
+                    <li><a href="{% if request.user.is_authenticated %}{% url 'dashboard' %}{% else %}{% url 'home' %}{% endif %}">Home Dashboard</a></li>
+                    <li><a href="{% url 'shop' %}">All Products (Catalog)</a></li>
+                    <li><a href="#visual-search-modal">Search by Image</a></li>
+                    <li><a href="{% url 'wishlist' %}">Saved Wishlist ({{ wishlist_count|default:0 }})</a></li>
+                </ul>
+            </div>
+
+            <div class="footer-nav-col">
+                <h3 class="footer-col-title">Categories</h3>
+                <ul class="footer-nav-list">
+                    {% for category in header_categories|slice:":4" %}
+                    <li><a href="{% url 'shop' %}?category={{ category.slug }}">{{ category.name }}</a></li>
+                    {% empty %}
+                    <li><a href="{% url 'shop' %}">Browse Catalog</a></li>
+                    {% endfor %}
+                </ul>
+            </div>
+
+            <div class="footer-nav-col">
+                <h3 class="footer-col-title">Account &amp; Bag</h3>
+                <ul class="footer-nav-list">
+                    <li><a href="{% url 'cart' %}">Shopping Cart ({{ cart_count|default:0 }})</a></li>
+                    {% if request.user.is_authenticated %}
+                    <li><a href="{% url 'orders' %}">My Orders &amp; Tracking</a></li>
+                    <li><a href="{% url 'profile' %}">Profile &amp; Addresses</a></li>
+                    <li><a href="{% url 'logout' %}">Sign Out</a></li>
+                    {% else %}
+                    <li><a href="{% url 'login' %}">Sign In</a></li>
+                    <li><a href="{% url 'register' %}">Create Account</a></li>
+                    {% endif %}
+                </ul>
+            </div>
+            {% endif %}
+        </div>
+
+        <div class="footer-bottom-bar">
+            <p class="footer-legal">
+                {% if site_settings and site_settings.copyright_text %}
+                {{ site_settings.copyright_text }}
+                {% else %}
+                &copy; {% now "Y" %} Verve Store. Curated Essentials &amp; Smart Shopping.
+                {% endif %}
+            </p>
+            <div class="footer-bottom-pills">
+                <span><i class="bi bi-lock" aria-hidden="true"></i> Secure Checkout</span>
+                <span><i class="bi bi-arrow-repeat" aria-hidden="true"></i> 7-Day Returns</span>
+            </div>
+        </div>
+    </div>
+</footer>
+{% endif %}

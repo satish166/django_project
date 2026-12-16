@@ -14,6 +14,17 @@
 
     <form action="{% url 'login' %}" method="POST">
         {% csrf_token %}
+        <input type="hidden" name="next" value="{{ next|default:'' }}">
+
+        {% if messages %}
+        {% for message in messages %}
+        <div class="alert {% if 'error' in message.tags %}alert-danger{% else %}alert-success{% endif %} alert-modern d-flex align-items-center gap-2 mb-3"
+            role="alert">
+            <i class="bi {% if 'error' in message.tags %}bi-exclamation-triangle-fill{% else %}bi-check-circle-fill{% endif %}"></i>
+            <span>{{ message }}</span>
+        </div>
+        {% endfor %}
+        {% endif %}
 
         {% if error %}
         <div class="alert alert-danger alert-modern d-flex align-items-center gap-2 mb-3" role="alert">
@@ -33,12 +44,15 @@
         </div>
 
         <!-- Password -->
-        <div class="mb-4">
+        <div class="mb-3">
             <label for="password" class="form-label">Password</label>
             <div class="input-group input-group-modern">
                 <span class="input-group-text"><i class="bi bi-lock"></i></span>
                 <input type="password" name="password" id="password" class="form-control" placeholder="Enter password"
                     required>
+            </div>
+            <div class="d-flex justify-content-end mt-2">
+                <a href="{% url 'forgot_password' %}" class="auth-link">Forgot Password?</a>
             </div>
         </div>
 

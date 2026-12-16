@@ -5,7 +5,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>{% block title %}Verve Store — Curated Products{% endblock %}</title>
+    <title>{% block title %}{{ site_settings.site_name|default:"Verve Store" }} — Curated Products{% endblock %}</title>
     <link rel="icon" type="image/svg+xml"
         href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230f172a'/%3E%3Cpath d='M9 12l7-4 7 4v8l-7 4-7-4v-8z' fill='none' stroke='%23ffffff' stroke-width='2' stroke-linejoin='round'/%3E%3Cpath d='M12.5 14L16 19.5 19.5 14' fill='none' stroke='%23ffffff' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -14,6 +14,7 @@
         rel="stylesheet">
     <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
     <link rel="stylesheet" href="{% static 'css/plp.css' %}">
+    <link rel="stylesheet" href="{% static 'css/visual_search.css' %}">
     {% block extra_css %}{% endblock %}
 </head>
 
@@ -22,6 +23,7 @@
     data-auth="{% if request.user.is_authenticated %}1{% else %}0{% endif %}"
     data-login-url="{% url 'login' %}">
     {% block body %}{% endblock %}
+    {% include 'products/partials/image_search_modal.html' %}
     <div id="toast-region" class="toast-region" aria-live="polite" aria-atomic="true">
         {% if messages %}
         {% for message in messages %}
@@ -106,10 +108,88 @@
             }, true);
 
             document.addEventListener('submit', async function (event) {
+                var wishlistForm = event.target.closest('form.js-wishlist-form');
+                if (wishlistForm) {
+                    event.preventDefault();
+                    var wBtn = wishlistForm.querySelector('button[type="submit"]') ||
+                        (wishlistForm.id ? document.querySelector('button[form="' + wishlistForm.id + '"]') : null);
+                    if (wBtn) wBtn.disabled = true;
+
+                    try {
+                        var wResp = await fetch(wishlistForm.action, {
+                            method: 'POST',
+                            body: new FormData(wishlistForm),
+                            headers: { 'X-Requested-With': 'XMLHttpRequest' },
+                            credentials: 'same-origin'
+                        });
+                        var wData = await wResp.json();
+                        if (!wResp.ok) {
+                            showToast(wData.error || wData.message || 'Could not update wishlist.', true);
+                            return;
+                        }
+
+                        var pid = wData.product_id;
+                        var isAdded = Boolean(wData.added);
+                        if (pid !== null && pid !== undefined) {
+                            document.querySelectorAll('[data-wishlist-product-id="' + pid + '"]').forEach(function (btn) {
+                                btn.classList.toggle('is-wishlisted', isAdded);
+                                btn.setAttribute('aria-pressed', isAdded ? 'true' : 'false');
+                                var icon = btn.querySelector('i');
+                                if (icon) {
+                                    icon.classList.toggle('bi-heart-fill', isAdded);
+                                    icon.classList.toggle('bi-heart', !isAdded);
+                                }
+                                if (btn.classList.contains('js-pdp-wishlist-btn')) {
+                                    var label = btn.querySelector('span');
+                                    if (label) label.textContent = isAdded ? 'Wishlisted' : 'Save to Wishlist';
+                                }
+                            });
+                        }
+
+                        var wBadge = document.getElementById('wishlist-count-badge');
+                        if (wBadge && typeof wData.wishlist_count === 'number') {
+                            wBadge.textContent = String(wData.wishlist_count);
+                            wBadge.hidden = wData.wishlist_count <= 0;
+                        }
+
+                        var wNavLink = document.getElementById('header-wishlist-link');
+                        if (wNavLink && typeof wData.wishlist_count === 'number') {
+                            var navIcon = wNavLink.querySelector('i');
+                            if (navIcon) {
+                                var activeHeart = wData.wishlist_count > 0 || wNavLink.classList.contains('is-active');
+                                navIcon.classList.toggle('bi-heart-fill', activeHeart);
+                                navIcon.classList.toggle('bi-heart', !activeHeart);
+                            }
+                        }
+
+                        if (typeof wData.wishlist_count === 'number') {
+                            document.querySelectorAll('.js-nav-wishlist-label').forEach(function (el) {
+                                el.textContent = 'My Wishlist (' + wData.wishlist_count + ')';
+                            });
+                            document.querySelectorAll('.js-dashboard-wishlist-count').forEach(function (el) {
+                                el.textContent = String(wData.wishlist_count);
+                            });
+                        }
+
+                        if (!isAdded && document.getElementById('wishlist-app')) {
+                            window.location.reload();
+                            return;
+                        }
+
+                        showToast(wData.message || (isAdded ? 'Saved to wishlist.' : 'Removed from wishlist.'));
+                    } catch (err) {
+                        wishlistForm.submit();
+                    } finally {
+                        if (wBtn) wBtn.disabled = false;
+                    }
+                    return;
+                }
+
                 var addForm = event.target.closest('form[action*="/cart/add/"]');
                 var miniRemoveForm = event.target.closest('form.js-mini-cart-remove-form');
                 var targetForm = addForm || miniRemoveForm;
                 if (!targetForm) return;
+                if (addForm && document.getElementById('cart-app')) return;
 
                 event.preventDefault();
                 var submitBtn = targetForm.querySelector('button[type="submit"]');
@@ -156,6 +236,7 @@
             });
         })();
     </script>
+    <script src="{% static 'js/pincode_lookup.js' %}" defer></script>
     {% block extra_js %}{% endblock %}
 </body>
 

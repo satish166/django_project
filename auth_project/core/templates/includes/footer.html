@@ -1,0 +1,27 @@
+{% if not site_settings or site_settings.footer_enabled %}
+<footer class="site-footer">
+    <div class="footer-container">
+        <div class="footer-about">
+            <h3>{{ site_settings.site_name|default:"Verve Store" }}</h3>
+            {% if site_settings.footer_description %}
+                <p>{{ site_settings.footer_description }}</p>
+            {% endif %}
+        </div>
+
+        {% for column in footer_columns %}
+            <div class="footer-column">
+                <h3>{{ column.title }}</h3>
+                {% for link in column.links.all %}
+                    {% if link.is_active %}
+                        <a href="{{ link.url }}">{{ link.title }}</a>
+                    {% endif %}
+                {% endfor %}
+            </div>
+        {% endfor %}
+    </div>
+
+    <div class="footer-bottom">
+        {{ site_settings.copyright_text|default:"© 2026 Verve Store. All rights reserved." }}
+    </div>
+</footer>
+{% endif %}

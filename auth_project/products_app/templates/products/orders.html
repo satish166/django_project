@@ -1,0 +1,191 @@
+{% extends 'products/base_store.html' %}
+{% load static %}
+
+{% block title %}My Orders | Verve Store{% endblock %}
+
+{% block body %}
+<div class="store-app">
+    <input type="checkbox" id="mobile-nav-toggle" class="drawer-toggle" aria-hidden="true">
+
+    {% include 'products/partials/store_header.html' %}
+
+    <main class="cart-page orders-page-main">
+        <div class="container">
+            <div class="cart-page-header">
+                <div>
+                    <nav class="cart-breadcrumb" aria-label="Breadcrumb">
+                        <a href="{% url 'dashboard' %}">Home</a>
+                        <span aria-hidden="true">/</span>
+                        <span aria-current="page">My Orders</span>
+                    </nav>
+                    <h1 class="cart-page-title">My Orders</h1>
+                    <p class="cart-page-sub">Track delivery progress, edit pending orders, or cancel before shipment.</p>
+                </div>
+                <div class="orders-header-actions">
+                    <a href="{% url 'profile' %}" class="btn-secondary-store">
+                        <i class="bi bi-person-gear" aria-hidden="true"></i>
+                        <span>Profile &amp; Addresses</span>
+                    </a>
+                    <a href="{% url 'shop' %}" class="btn-primary-store">
+                        <i class="bi bi-bag-plus" aria-hidden="true"></i>
+                        <span>Shop Products</span>
+                    </a>
+                </div>
+            </div>
+
+            {% if messages %}
+            <div class="store-alerts-stack" role="status" aria-live="polite">
+                {% for message in messages %}
+                <div class="store-alert-banner {% if 'error' in message.tags %}is-error{% else %}is-success{% endif %}">
+                    <i class="bi {% if 'error' in message.tags %}bi-exclamation-triangle-fill{% else %}bi-check-circle-fill{% endif %}" aria-hidden="true"></i>
+                    <span>{{ message }}</span>
+                </div>
+                {% endfor %}
+            </div>
+            {% endif %}
+
+            <!-- Status Filter Tabs -->
+            <div class="orders-filter-bar" role="tablist" aria-label="Filter orders by status">
+                <a href="{% url 'orders' %}?status=all"
+                    class="orders-filter-pill {% if status_filter == 'all' %}is-active{% endif %}">
+                    All Orders ({{ order_counts.all }})
+                </a>
+                <a href="{% url 'orders' %}?status=active"
+                    class="orders-filter-pill {% if status_filter == 'active' %}is-active{% endif %}">
+                    Active &amp; In Progress ({{ order_counts.active }})
+                </a>
+                <a href="{% url 'orders' %}?status=delivered"
+                    class="orders-filter-pill {% if status_filter == 'delivered' %}is-active{% endif %}">
+                    Delivered ({{ order_counts.delivered }})
+                </a>
+                <a href="{% url 'orders' %}?status=cancelled"
+                    class="orders-filter-pill {% if status_filter == 'cancelled' %}is-active{% endif %}">
+                    Cancelled ({{ order_counts.cancelled }})
+                </a>
+            </div>
+
+            {% if orders %}
+            <div class="orders-list-stack">
+                {% for order in orders %}
+                <article class="order-card">
+                    <header class="order-card-head">
+                        <div class="order-card-id-block">
+                            <a href="{% url 'order-detail' order.pk %}" class="order-number-link">{{ order.order_number }}</a>
+                            <span class="order-date-meta">Placed {{ order.created_at|date:"d M Y, h:i A" }}</span>
+                            {% if order.delivered_at %}
+                            <span class="order-eta-pill is-delivered">
+                                <i class="bi bi-check-circle-fill" aria-hidden="true"></i>
+                                <span>Delivered {{ order.delivered_at|date:"d M Y" }}</span>
+                            </span>
+                            {% elif order.estimated_delivery_date and not order.is_cancelled %}
+                            <span class="order-eta-pill">
+                                <i class="bi bi-calendar-check" aria-hidden="true"></i>
+                                <span>Expected by {{ order.estimated_delivery_date|date:"d M Y" }}</span>
+                            </span>
+                            {% endif %}
+                        </div>
+                        <div class="order-card-badges">
+                            <span class="order-payment-pill">
+                                <i class="bi bi-cash-coin" aria-hidden="true"></i>
+                                <span>{{ order.get_payment_method_display }}</span>
+                            </span>
+                            <span class="home-status-pill is-{{ order.status }}">{{ order.get_status_display }}</span>
+                            <strong class="order-card-total">₹{{ order.total_amount|floatformat:2 }}</strong>
+                        </div>
+                    </header>
+
+                    <!-- Compact Tracking Strip -->
+                    {% if not order.is_cancelled %}
+                    <div class="order-mini-tracker" aria-label="Order tracking progress">
+                        {% for step in order.tracking_steps %}
+                        <div class="order-mini-step {% if step.is_done %}is-done{% endif %} {% if step.is_current %}is-current{% endif %}">
+                            <span class="order-mini-dot">
+                                <i class="bi {{ step.icon }}" aria-hidden="true"></i>
+                            </span>
+                            <span class="order-mini-label">{{ step.label }}</span>
+                        </div>
+                        {% endfor %}
+                    </div>
+                    {% else %}
+                    <div class="order-cancelled-strip">
+                        <i class="bi bi-x-circle" aria-hidden="true"></i>
+                        <span>This order was cancelled. Reserved stock has been returned to inventory.</span>
+                    </div>
+                    {% endif %}
+
+                    <div class="order-card-body">
+                        <div class="order-items-preview">
+                            {% for item in order.items.all|slice:":3" %}
+                            <a href="{% url 'product-detail-page' item.product.pk %}" class="order-preview-item">
+                                {% if item.product.image %}
+                                <img src="{{ item.product.image }}" alt="{{ item.product.name }}">
+                                {% else %}
+                                <img src="{% static 'images/sample-product.svg' %}" alt="{{ item.product.name }}">
+                                {% endif %}
+                                <div>
+                                    <span class="order-preview-name">{{ item.product.name }}</span>
+                                    <span class="order-preview-meta">Qty: {{ item.quantity }} &bull; ₹{{ item.line_revenue|floatformat:2 }}</span>
+                                </div>
+                            </a>
+                            {% endfor %}
+                            {% if order.items.count > 3 %}
+                            <span class="order-more-items">+{{ order.items.count|add:"-3" }} more item(s)</span>
+                            {% endif %}
+                        </div>
+
+                        {% if order.shipping_name or order.formatted_shipping_address %}
+                        <div class="order-shipping-snippet">
+                            <span class="shipping-snippet-title"><i class="bi bi-geo-alt" aria-hidden="true"></i> Delivery To</span>
+                            <strong>{{ order.shipping_name }} {% if order.shipping_phone %}&bull; {{ order.shipping_phone }}{% endif %}</strong>
+                            {% if order.formatted_shipping_address %}
+                            <span>{{ order.formatted_shipping_address }}</span>
+                            {% endif %}
+                        </div>
+                        {% endif %}
+                    </div>
+
+                    <footer class="order-card-actions">
+                        <a href="{% url 'order-detail' order.pk %}" class="btn-primary-store">
+                            <i class="bi bi-truck" aria-hidden="true"></i>
+                            <span>Track &amp; View Details</span>
+                        </a>
+                        {% if order.can_edit %}
+                        <a href="{% url 'order-detail' order.pk %}#edit-order-panel" class="btn-secondary-store">
+                            <i class="bi bi-pencil-square" aria-hidden="true"></i>
+                            <span>Edit Order</span>
+                        </a>
+                        {% endif %}
+                        {% if order.can_cancel %}
+                        <form method="POST" action="{% url 'cancel-order' order.pk %}"
+                            onsubmit="return confirm('Cancel order {{ order.order_number }}? Product stock will be restored.');">
+                            {% csrf_token %}
+                            <input type="hidden" name="next" value="{% url 'orders' %}?status={{ status_filter }}">
+                            <button type="submit" class="btn-danger-store">
+                                <i class="bi bi-x-circle" aria-hidden="true"></i>
+                                <span>Cancel Order</span>
+                            </button>
+                        </form>
+                        {% endif %}
+                    </footer>
+                </article>
+                {% endfor %}
+            </div>
+            {% else %}
+            <section class="cart-empty-card" aria-label="No orders found">
+                <div class="cart-empty-icon" aria-hidden="true">
+                    <i class="bi bi-box-seam"></i>
+                </div>
+                <h2 class="cart-empty-title">No orders in this view</h2>
+                <p class="cart-empty-text">When you place a Cash on Delivery order, you can track its delivery status, edit details, or cancel it right here.</p>
+                <a href="{% url 'shop' %}" class="btn-primary-store">
+                    <span>Explore Products</span>
+                    <i class="bi bi-arrow-right" aria-hidden="true"></i>
+                </a>
+            </section>
+            {% endif %}
+        </div>
+    </main>
+
+    {% include 'products/partials/store_footer.html' %}
+</div>
+{% endblock %}

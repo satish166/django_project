@@ -1,0 +1,826 @@
+{% extends 'products/base_store.html' %}
+{% load static %}
+
+{% block title %}Checkout (Cash on Delivery) | Verve Store{% endblock %}
+
+{% block body %}
+<div class="store-app">
+    <input type="checkbox" id="mobile-nav-toggle" class="drawer-toggle" aria-hidden="true">
+
+    {% include 'products/partials/store_header.html' %}
+
+    <main class="cart-page checkout-page">
+        <div class="container">
+            <div class="cart-page-header">
+                <div>
+                    <nav class="cart-breadcrumb" aria-label="Breadcrumb">
+                        <a href="{% url 'home' %}">Home</a>
+                        <span aria-hidden="true">/</span>
+                        <a href="{% url 'cart' %}">Shopping Cart</a>
+                        <span aria-hidden="true">/</span>
+                        <span aria-current="page">Checkout</span>
+                    </nav>
+                    <h1 class="cart-page-title">Checkout</h1>
+                    <p class="cart-page-sub">Review your delivery address and confirm your Cash on Delivery order.</p>
+                </div>
+                <div class="checkout-steps-pill" aria-label="Checkout steps">
+                    <span class="is-active">1. Shipping</span>
+                    <i class="bi bi-chevron-right" aria-hidden="true"></i>
+                    <span class="is-active">2. Cash on Delivery</span>
+                    <i class="bi bi-chevron-right" aria-hidden="true"></i>
+                    <span>3. Order Placed</span>
+                </div>
+            </div>
+
+            {% if messages %}
+            <div class="store-alerts-stack" role="status" aria-live="polite">
+                {% for message in messages %}
+                <div class="store-alert-banner {% if 'error' in message.tags %}is-error{% else %}is-success{% endif %}">
+                    <i class="bi {% if 'error' in message.tags %}bi-exclamation-triangle-fill{% else %}bi-check-circle-fill{% endif %}" aria-hidden="true"></i>
+                    <span>{{ message }}</span>
+                </div>
+                {% endfor %}
+            </div>
+            {% endif %}
+
+            {% if checkout_error %}
+            <div class="store-alerts-stack" role="alert">
+                <div class="store-alert-banner is-error">
+                    <i class="bi bi-exclamation-triangle-fill" aria-hidden="true"></i>
+                    <span>{{ checkout_error }}</span>
+                </div>
+            </div>
+            {% endif %}
+
+            {% if cart_items %}
+            <form method="POST" action="{% url 'checkout' %}" class="checkout-layout" id="checkout-form"
+                data-cart-total="{{ cart_subtotal }}"
+                data-total-items="{{ cart_count }}"
+                data-eta-url="{% url 'delivery-eta' %}"
+                data-cod-limit="{{ cod_max_amount|default:'' }}"
+                data-online-limit="{{ online_max_amount|default:'' }}">
+                {% csrf_token %}
+
+                <!-- Left: Delivery Address, Payment Method & Notes -->
+                <div class="checkout-main-col">
+                    <!-- Section 1: Shipping Address -->
+                    <section class="store-panel-card" aria-labelledby="checkout-address-heading">
+                        <div class="panel-card-head">
+                            <div>
+                                <h2 id="checkout-address-heading" class="panel-card-title">
+                                    <span class="checkout-step-num">1</span>
+                                    <span>Delivery Address</span>
+                                </h2>
+                                <p class="panel-card-sub">Choose a saved address or enter a new delivery location.</p>
+                            </div>
+                            <a href="{% url 'profile' %}?next={% url 'checkout' %}" class="text-action-btn">
+                                Manage Addresses &rarr;
+                            </a>
+                        </div>
+
+                        <div class="checkout-address-list">
+                            {% for addr in addresses %}
+                            <label class="checkout-radio-card {% if selected_address_id == addr.pk|stringformat:'s' %}is-selected{% endif %}">
+                                <input type="radio"
+                                    name="selected_address"
+                                    value="{{ addr.pk }}"
+                                    data-pincode="{{ addr.pincode }}"
+                                    data-state="{{ addr.state }}"
+                                    class="js-checkout-address-radio"
+                                    {% if selected_address_id == addr.pk|stringformat:'s' %}checked{% endif %}>
+                                <div class="checkout-radio-content">
+                                    <div class="checkout-radio-top">
+                                        <strong>{{ addr.full_name }}</strong>
+                                        <span class="address-label-pill">{{ addr.get_label_display }}</span>
+                                        {% if addr.is_default %}
+                                        <span class="address-default-pill">Default</span>
+                                        {% endif %}
+                                    </div>
+                                    <p class="checkout-radio-phone">{{ addr.phone }}</p>
+                                    <p class="checkout-radio-address">{{ addr.formatted_address }}</p>
+                                </div>
+                            </label>
+                            {% endfor %}
+
+                            <label class="checkout-radio-card {% if selected_address_id == 'new' %}is-selected{% endif %}">
+                                <input type="radio"
+                                    name="selected_address"
+                                    value="new"
+                                    class="js-checkout-address-radio"
+                                    {% if selected_address_id == 'new' or not addresses %}checked{% endif %}>
+                                <div class="checkout-radio-content">
+                                    <div class="checkout-radio-top">
+                                        <strong><i class="bi bi-plus-circle" aria-hidden="true"></i> Deliver to a New Address</strong>
+                                    </div>
+                                    <p class="checkout-radio-address">Enter fresh shipping details below for this order.</p>
+                                </div>
+                            </label>
+                        </div>
+
+                        <div id="checkout-new-address-panel" class="checkout-new-address-box {% if selected_address_id != 'new' and addresses %}is-collapsed{% endif %}"
+                            data-pincode-group data-pincode-url="{% url 'pincode_lookup' %}">
+                            <div class="store-form-grid">
+                                <div class="store-field-row-2">
+                                    <div class="store-field-group">
+                                        <label for="id_shipping_name" class="store-field-label">Recipient Full Name</label>
+                                        <input type="text" id="id_shipping_name" name="shipping_name"
+                                            value="{{ form_values.shipping_name|default:'' }}"
+                                            class="store-input" placeholder="Full name">
+                                    </div>
+                                    <div class="store-field-group">
+                                        <label for="id_shipping_phone" class="store-field-label">Delivery Phone</label>
+                                        <input type="tel" id="id_shipping_phone" name="shipping_phone"
+                                            value="{{ form_values.shipping_phone|default:'' }}"
+                                            class="store-input" placeholder="10-digit mobile number">
+                                    </div>
+                                </div>
+
+                                <div class="store-field-group">
+                                    <label for="id_shipping_address_line1" class="store-field-label">Address Line 1</label>
+                                    <input type="text" id="id_shipping_address_line1" name="shipping_address_line1"
+                                        value="{{ form_values.shipping_address_line1|default:'' }}"
+                                        class="store-input" placeholder="House / Flat no., Building, Street">
+                                </div>
+
+                                <div class="store-field-group">
+                                    <label for="id_shipping_address_line2" class="store-field-label">Address Line 2 (Optional)</label>
+                                    <input type="text" id="id_shipping_address_line2" name="shipping_address_line2"
+                                        value="{{ form_values.shipping_address_line2|default:'' }}"
+                                        class="store-input" placeholder="Landmark, Area">
+                                </div>
+
+                                <div class="store-field-row-3">
+                                    <div class="store-field-group">
+                                        <label for="id_shipping_pincode" class="store-field-label">PIN Code</label>
+                                        <input type="text" id="id_shipping_pincode" name="shipping_pincode"
+                                            value="{{ form_values.shipping_pincode|default:'' }}"
+                                            class="store-input" placeholder="6-digit PIN"
+                                            maxlength="6" inputmode="numeric" data-pincode-input>
+                                        <span class="pincode-lookup-status" data-pincode-status aria-live="polite"></span>
+                                    </div>
+                                    <div class="store-field-group">
+                                        <label for="id_shipping_city" class="store-field-label">City</label>
+                                        <input type="text" id="id_shipping_city" name="shipping_city"
+                                            value="{{ form_values.shipping_city|default:'' }}"
+                                            class="store-input" placeholder="Auto-filled from PIN" data-city-input>
+                                    </div>
+                                    <div class="store-field-group">
+                                        <label for="id_shipping_state" class="store-field-label">State</label>
+                                        <input type="text" id="id_shipping_state" name="shipping_state"
+                                            value="{{ form_values.shipping_state|default:'' }}"
+                                            class="store-input" placeholder="Auto-filled from PIN" data-state-input>
+                                    </div>
+                                </div>
+
+                                <div class="checkout-save-addr-row">
+                                    <label class="store-checkbox-row">
+                                        <input type="checkbox" name="save_address" value="on"
+                                            {% if form_values.save_address %}checked{% endif %}>
+                                        <span>Save this address to my account</span>
+                                    </label>
+                                    <div class="checkout-label-select store-field-group">
+                                        <label for="id_address_label" class="sr-only">Address Label</label>
+                                        <select name="address_label" id="id_address_label" class="store-input">
+                                            {% for value, text in address_label_choices %}
+                                            <option value="{{ value }}" {% if form_values.address_label == value %}selected{% endif %}>{{ text }}</option>
+                                            {% endfor %}
+                                        </select>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div id="delivery-eta-banner" class="eta-preview-banner" role="status" aria-live="polite" hidden>
+                            <span class="eta-preview-icon" aria-hidden="true"><i class="bi bi-truck"></i></span>
+                            <div class="eta-preview-copy">
+                                <strong id="delivery-eta-text">Checking estimated delivery date...</strong>
+                                <span id="delivery-eta-sub">Estimated window excludes Sundays.</span>
+                            </div>
+                        </div>
+                    </section>
+
+                    <!-- Section 2: Payment Method -->
+                    <section class="store-panel-card" aria-labelledby="checkout-payment-heading">
+                        <div class="panel-card-head">
+                            <div>
+                                <h2 id="checkout-payment-heading" class="panel-card-title">
+                                    <span class="checkout-step-num">2</span>
+                                    <span>Payment Method</span>
+                                </h2>
+                                <p class="panel-card-sub">Confirm your preferred way to pay for this order.</p>
+                            </div>
+                            <span class="panel-icon-badge"><i class="bi bi-cash-coin" aria-hidden="true"></i></span>
+                        </div>
+
+                        <div class="checkout-payment-options">
+                            <label class="checkout-radio-card {% if selected_payment_method == 'cod' or not selected_payment_method %}is-selected{% endif %} is-cod-card">
+                                <input type="radio" name="payment_method" value="cod" class="js-payment-radio"
+                                    {% if selected_payment_method == 'cod' or not selected_payment_method %}checked{% endif %}>
+                                <div class="checkout-radio-content">
+                                    <div class="checkout-radio-top">
+                                        <strong><i class="bi bi-cash-stack" aria-hidden="true"></i> Cash on Delivery (COD)</strong>
+                                        <span class="address-default-pill">
+                                            {% if cod_max_amount %}Up to ₹{{ cod_max_amount|floatformat:0 }}{% else %}No Limit{% endif %}
+                                        </span>
+                                    </div>
+                                    <p class="checkout-radio-address">
+                                        Pay in cash or UPI directly when your order is delivered to your doorstep.{% if cod_max_amount %} Available for orders up to ₹{{ cod_max_amount|floatformat:0 }}.{% endif %}
+                                    </p>
+                                </div>
+                            </label>
+
+                            <label class="checkout-radio-card {% if selected_payment_method == 'online' %}is-selected{% endif %} is-online-card">
+                                <input type="radio" name="payment_method" value="online" class="js-payment-radio"
+                                    {% if selected_payment_method == 'online' %}checked{% endif %}>
+                                <div class="checkout-radio-content">
+                                    <div class="checkout-radio-top">
+                                        <strong><i class="bi bi-credit-card-2-front" aria-hidden="true"></i> Credit / Debit Card (Online)</strong>
+                                        <span class="address-default-pill">
+                                            {% if online_max_amount %}Up to ₹{{ online_max_amount|floatformat:0 }}{% else %}No Limit{% endif %}
+                                        </span>
+                                    </div>
+                                    <p class="checkout-radio-address">
+                                        Pay securely using Visa, Mastercard, RuPay, or Amex Credit/Debit Card.{% if online_max_amount %} Available for orders up to ₹{{ online_max_amount|floatformat:0 }}.{% endif %}
+                                    </p>
+                                </div>
+                            </label>
+                        </div>
+
+                        <!-- Credit / Debit Card Form Panel (shown when Online Payment is selected) -->
+                        <div id="online-card-panel" class="online-card-panel" {% if selected_payment_method != 'online' %}hidden{% endif %}>
+                            <div class="vc-preview" aria-hidden="true">
+                                <div class="vc-preview-top">
+                                    <span class="vc-chip"><i class="bi bi-cpu"></i></span>
+                                    <div class="vc-top-meta">
+                                        <span id="vc-type-badge" class="vc-type-badge">{% if card_values.card_type == 'debit' %}DEBIT CARD{% else %}CREDIT CARD{% endif %}</span>
+                                        <strong id="vc-brand-label" class="vc-brand-label">CARD</strong>
+                                    </div>
+                                </div>
+                                <div id="vc-number-display" class="vc-number-display">&bull;&bull;&bull;&bull; &bull;&bull;&bull;&bull; &bull;&bull;&bull;&bull; &bull;&bull;&bull;&bull;</div>
+                                <div class="vc-preview-bottom">
+                                    <div>
+                                        <span class="vc-field-caption">Cardholder</span>
+                                        <strong id="vc-holder-display">{{ card_values.cardholder_name|default:"CARDHOLDER NAME"|upper }}</strong>
+                                    </div>
+                                    <div>
+                                        <span class="vc-field-caption">Expires</span>
+                                        <strong id="vc-expiry-display">MM/YY</strong>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="store-form-grid">
+                                <div class="store-field-group">
+                                    <span class="store-field-label">Card Type</span>
+                                    <div class="card-type-toggle" role="radiogroup" aria-label="Select card type">
+                                        <label class="card-type-pill {% if card_values.card_type != 'debit' %}is-selected{% endif %}">
+                                            <input type="radio" name="card_type" value="credit" class="js-card-type-radio"
+                                                {% if card_values.card_type != 'debit' %}checked{% endif %}>
+                                            <i class="bi bi-credit-card-fill" aria-hidden="true"></i>
+                                            <span>Credit Card</span>
+                                        </label>
+                                        <label class="card-type-pill {% if card_values.card_type == 'debit' %}is-selected{% endif %}">
+                                            <input type="radio" name="card_type" value="debit" class="js-card-type-radio"
+                                                {% if card_values.card_type == 'debit' %}checked{% endif %}>
+                                            <i class="bi bi-credit-card-2-back-fill" aria-hidden="true"></i>
+                                            <span>Debit Card</span>
+                                        </label>
+                                    </div>
+                                </div>
+
+                                <div class="store-field-group">
+                                    <label for="id_cardholder_name" class="store-field-label">Cardholder Name</label>
+                                    <input type="text" id="id_cardholder_name" name="cardholder_name"
+                                        value="{{ card_values.cardholder_name|default:'' }}"
+                                        class="store-input" placeholder="Name printed on card"
+                                        autocomplete="cc-name">
+                                </div>
+
+                                <div class="store-field-group">
+                                    <label for="id_card_number" class="store-field-label">Card Number</label>
+                                    <div class="card-number-wrap">
+                                        <input type="text" id="id_card_number" name="card_number"
+                                            class="store-input" placeholder="4242 4242 4242 4242"
+                                            inputmode="numeric" maxlength="23" autocomplete="cc-number">
+                                        <span id="card-brand-pill" class="card-brand-pill">Card</span>
+                                    </div>
+                                </div>
+
+                                <div class="store-field-row-2">
+                                    <div class="store-field-group">
+                                        <label for="id_card_expiry" class="store-field-label">Expiry Date (MM/YY)</label>
+                                        <input type="text" id="id_card_expiry" name="card_expiry"
+                                            class="store-input" placeholder="MM/YY"
+                                            inputmode="numeric" maxlength="5" autocomplete="cc-exp">
+                                    </div>
+                                    <div class="store-field-group">
+                                        <label for="id_card_cvv" class="store-field-label">CVV</label>
+                                        <div class="cvv-input-wrap">
+                                            <input type="password" id="id_card_cvv" name="card_cvv"
+                                                class="store-input" placeholder="&bull;&bull;&bull;"
+                                                inputmode="numeric" maxlength="4" autocomplete="cc-csc">
+                                            <button type="button" id="toggle-cvv-btn" class="btn-cvv-toggle" aria-label="Toggle CVV visibility">
+                                                <i class="bi bi-eye" aria-hidden="true"></i>
+                                            </button>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div class="card-demo-note">
+                                    <i class="bi bi-shield-lock-fill" aria-hidden="true"></i>
+                                    <span>
+                                        <strong>Demo Card Checkout:</strong> Full card number &amp; CVV are never stored — only card type, brand &amp; last 4 digits are recorded.
+                                        Test cards: <code>4242 4242 4242 4242</code> (Visa) or <code>5555 5555 5555 4444</code> (Mastercard).
+                                    </span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div id="payment-limit-alert" class="store-alert-banner is-error checkout-limit-alert" role="alert" hidden>
+                            <i class="bi bi-exclamation-triangle-fill" aria-hidden="true"></i>
+                            <span id="payment-limit-message"></span>
+                        </div>
+                    </section>
+
+                    <!-- Section 3: Order Notes -->
+                    <section class="store-panel-card" aria-labelledby="checkout-notes-heading">
+                        <div class="panel-card-head">
+                            <div>
+                                <h2 id="checkout-notes-heading" class="panel-card-title">
+                                    <span class="checkout-step-num">3</span>
+                                    <span>Delivery Instructions (Optional)</span>
+                                </h2>
+                            </div>
+                        </div>
+                        <textarea name="order_notes" rows="2" class="store-input store-textarea"
+                            placeholder="e.g. Call before delivery, leave with security desk...">{{ form_values.order_notes|default:'' }}</textarea>
+                    </section>
+                </div>
+
+                <!-- Right: Order Summary Sidebar -->
+                <aside class="cart-summary-card checkout-summary-sticky" aria-label="Order summary">
+                    <h2 class="cart-summary-title">Order Summary ({{ cart_count }})</h2>
+
+                    <div class="checkout-mini-items">
+                        {% for item in cart_items %}
+                        <div class="checkout-mini-item">
+                            <div class="checkout-mini-thumb">
+                                {% if item.product.image %}
+                                <img src="{{ item.product.image }}" alt="{{ item.product.name }}">
+                                {% else %}
+                                <img src="{% static 'images/sample-product.svg' %}" alt="{{ item.product.name }}">
+                                {% endif %}
+                                <span class="checkout-qty-tag">{{ item.quantity }}</span>
+                            </div>
+                            <div class="checkout-mini-meta">
+                                <span class="checkout-mini-name">{{ item.product.name }}</span>
+                                <span class="checkout-mini-unit">₹{{ item.product.price }} &times; {{ item.quantity }}</span>
+                            </div>
+                            <strong class="checkout-mini-price">₹{{ item.line_total|floatformat:2 }}</strong>
+                        </div>
+                        {% endfor %}
+                    </div>
+
+                    <div class="summary-rows">
+                        <div class="summary-row">
+                            <span>Items Subtotal</span>
+                            <strong>₹{{ cart_subtotal|floatformat:2 }}</strong>
+                        </div>
+                        <div class="summary-row">
+                            <span>Shipping</span>
+                            <span class="summary-free">Free</span>
+                        </div>
+                        <div class="summary-row">
+                            <span>COD Handling Fee</span>
+                            <span class="summary-free">Free</span>
+                        </div>
+                        <div class="summary-row">
+                            <span>Payment</span>
+                            <strong id="summary-payment-label">
+                                {% if selected_payment_method == 'online' %}Online Payment{% else %}Cash on Delivery{% endif %}
+                            </strong>
+                        </div>
+                        <div class="summary-row">
+                            <span>Est. Delivery</span>
+                            <strong id="summary-eta-label">Enter PIN</strong>
+                        </div>
+                        <div class="summary-row">
+                            <span>Max Limit</span>
+                            <strong id="summary-limit-label">
+                                {% if selected_payment_method == 'online' %}{% if online_max_amount %}₹{{ online_max_amount|floatformat:0 }}{% else %}No Limit{% endif %}{% else %}{% if cod_max_amount %}₹{{ cod_max_amount|floatformat:0 }}{% else %}No Limit{% endif %}{% endif %}
+                            </strong>
+                        </div>
+                    </div>
+
+                    <div class="summary-total-row">
+                        <span id="summary-total-label">
+                            {% if selected_payment_method == 'online' %}Total Payable{% else %}Payable on Delivery{% endif %}
+                        </span>
+                        <strong>₹{{ cart_subtotal|floatformat:2 }}</strong>
+                    </div>
+
+                    <button type="submit" id="place-order-btn" class="btn-checkout-primary">
+                        <i class="bi bi-bag-check-fill" aria-hidden="true"></i>
+                        <span id="place-order-btn-label">
+                            {% if selected_payment_method == 'online' %}Place Order (Online Payment){% else %}Place Order (Cash on Delivery){% endif %}
+                        </span>
+                    </button>
+
+                    <a href="{% url 'cart' %}" class="btn-secondary-store checkout-back-link">
+                        <i class="bi bi-arrow-left" aria-hidden="true"></i>
+                        <span>Back to Cart</span>
+                    </a>
+
+                    <ul class="summary-trust-list">
+                        <li><i class="bi bi-check-circle" aria-hidden="true"></i> Real-time inventory reservation on order placement</li>
+                        <li><i class="bi bi-pencil-square" aria-hidden="true"></i> Edit address or cancel easily while order is pending</li>
+                    </ul>
+                </aside>
+            </form>
+            {% else %}
+            <section class="cart-empty-card" aria-label="Empty bag">
+                <div class="cart-empty-icon" aria-hidden="true">
+                    <i class="bi bi-bag-x"></i>
+                </div>
+                <h2 class="cart-empty-title">Your cart is empty</h2>
+                <p class="cart-empty-text">Add items to your shopping bag before proceeding to Cash on Delivery checkout.</p>
+                <div class="checkout-empty-actions">
+                    <a href="{% url 'shop' %}" class="btn-primary-store">
+                        <span>Browse Products</span>
+                        <i class="bi bi-arrow-right" aria-hidden="true"></i>
+                    </a>
+                    <a href="{% url 'orders' %}" class="btn-secondary-store">
+                        <span>View My Orders</span>
+                    </a>
+                </div>
+            </section>
+            {% endif %}
+        </div>
+    </main>
+
+    {% include 'products/partials/store_footer.html' %}
+</div>
+
+<script>
+(() => {
+    const radios = Array.from(document.querySelectorAll('.js-checkout-address-radio'));
+    const newBox = document.getElementById('checkout-new-address-panel');
+    if (!radios.length || !newBox) return;
+
+    const syncAddressPanel = () => {
+        const selected = radios.find((radio) => radio.checked);
+        const isNew = !selected || selected.value === 'new';
+        newBox.classList.toggle('is-collapsed', !isNew);
+        radios.forEach((radio) => {
+            const card = radio.closest('.checkout-radio-card');
+            if (card) card.classList.toggle('is-selected', radio.checked);
+        });
+    };
+
+    radios.forEach((radio) => radio.addEventListener('change', syncAddressPanel));
+    syncAddressPanel();
+})();
+
+(() => {
+    const form = document.getElementById('checkout-form');
+    const paymentRadios = Array.from(document.querySelectorAll('.js-payment-radio'));
+    const cardPanel = document.getElementById('online-card-panel');
+    const cardTypeRadios = Array.from(document.querySelectorAll('.js-card-type-radio'));
+    const holderInput = document.getElementById('id_cardholder_name');
+    const numberInput = document.getElementById('id_card_number');
+    const expiryInput = document.getElementById('id_card_expiry');
+    const cvvInput = document.getElementById('id_card_cvv');
+    const toggleCvvBtn = document.getElementById('toggle-cvv-btn');
+    const brandPill = document.getElementById('card-brand-pill');
+
+    const vcTypeBadge = document.getElementById('vc-type-badge');
+    const vcBrandLabel = document.getElementById('vc-brand-label');
+    const vcNumberDisplay = document.getElementById('vc-number-display');
+    const vcHolderDisplay = document.getElementById('vc-holder-display');
+    const vcExpiryDisplay = document.getElementById('vc-expiry-display');
+
+    const alertBox = document.getElementById('payment-limit-alert');
+    const alertMsg = document.getElementById('payment-limit-message');
+    const submitBtn = document.getElementById('place-order-btn');
+    const submitLabel = document.getElementById('place-order-btn-label');
+    const summaryPayment = document.getElementById('summary-payment-label');
+    const summaryLimit = document.getElementById('summary-limit-label');
+    const summaryTotalLabel = document.getElementById('summary-total-label');
+    if (!form || !paymentRadios.length) return;
+
+    const cartTotal = parseFloat(form.dataset.cartTotal || '0');
+    const codLimit = form.dataset.codLimit ? parseFloat(form.dataset.codLimit) : Infinity;
+    const onlineLimit = form.dataset.onlineLimit ? parseFloat(form.dataset.onlineLimit) : Infinity;
+
+    const formatInr = (val) => `₹${Math.round(val).toLocaleString('en-IN')}`;
+
+    const detectBrand = (digits) => {
+        if (/^4/.test(digits)) return 'Visa';
+        if (/^(34|37)/.test(digits)) return 'Amex';
+        if (/^(5[1-5]|222[1-9]|22[3-9]\d|2[3-6]\d{2}|27[01]\d|2720)/.test(digits)) return 'Mastercard';
+        if (/^(60|6521|6522|508|81|82)/.test(digits)) return 'RuPay';
+        return 'Card';
+    };
+
+    const syncCardPreview = () => {
+        const selectedType = cardTypeRadios.find((r) => r.checked);
+        const typeText = selectedType && selectedType.value === 'debit' ? 'DEBIT CARD' : 'CREDIT CARD';
+        cardTypeRadios.forEach((radio) => {
+            const pill = radio.closest('.card-type-pill');
+            if (pill) pill.classList.toggle('is-selected', radio.checked);
+        });
+        if (vcTypeBadge) vcTypeBadge.textContent = typeText;
+
+        const digits = (numberInput ? numberInput.value : '').replace(/\D/g, '').slice(0, 19);
+        const brand = detectBrand(digits);
+        if (brandPill) brandPill.textContent = brand;
+        if (vcBrandLabel) vcBrandLabel.textContent = brand.toUpperCase();
+        if (vcNumberDisplay) {
+            if (!digits.length) {
+                vcNumberDisplay.textContent = '•••• •••• •••• ••••';
+            } else {
+                const last4 = digits.slice(-4);
+                const maskedCount = Math.max(0, 16 - digits.length);
+                const displayRaw = `${digits}${'•'.repeat(maskedCount)}`.slice(0, 16);
+                const visible = displayRaw.length >= 16 && digits.length >= 12
+                    ? `•••• •••• •••• ${last4}`
+                    : displayRaw.replace(/(.{4})/g, '$1 ').trim();
+                vcNumberDisplay.textContent = visible;
+            }
+        }
+        if (vcHolderDisplay) {
+            const nameVal = (holderInput ? holderInput.value : '').trim();
+            vcHolderDisplay.textContent = (nameVal || 'CARDHOLDER NAME').toUpperCase();
+        }
+        if (vcExpiryDisplay) {
+            const expVal = (expiryInput ? expiryInput.value : '').trim();
+            vcExpiryDisplay.textContent = expVal || 'MM/YY';
+        }
+    };
+
+    if (numberInput) {
+        numberInput.addEventListener('input', () => {
+            const digits = numberInput.value.replace(/\D/g, '').slice(0, 19);
+            numberInput.value = digits.replace(/(.{4})/g, '$1 ').trim();
+            syncCardPreview();
+        });
+    }
+    if (expiryInput) {
+        expiryInput.addEventListener('input', () => {
+            const digits = expiryInput.value.replace(/\D/g, '').slice(0, 4);
+            expiryInput.value = digits.length > 2 ? `${digits.slice(0, 2)}/${digits.slice(2)}` : digits;
+            syncCardPreview();
+        });
+    }
+    if (cvvInput) {
+        cvvInput.addEventListener('input', () => {
+            cvvInput.value = cvvInput.value.replace(/\D/g, '').slice(0, 4);
+        });
+    }
+    if (holderInput) {
+        holderInput.addEventListener('input', syncCardPreview);
+    }
+    cardTypeRadios.forEach((radio) => radio.addEventListener('change', syncCardPreview));
+    if (toggleCvvBtn && cvvInput) {
+        toggleCvvBtn.addEventListener('click', () => {
+            const isHidden = cvvInput.type === 'password';
+            cvvInput.type = isHidden ? 'text' : 'password';
+            const icon = toggleCvvBtn.querySelector('i');
+            if (icon) {
+                icon.classList.toggle('bi-eye', !isHidden);
+                icon.classList.toggle('bi-eye-slash', isHidden);
+            }
+        });
+    }
+
+    const validateSelectedPayment = () => {
+        const selected = paymentRadios.find((r) => r.checked) || paymentRadios[0];
+        const method = selected ? selected.value : 'cod';
+        const isOnline = method === 'online';
+        const activeLimit = isOnline ? onlineLimit : codLimit;
+
+        paymentRadios.forEach((radio) => {
+            const card = radio.closest('.checkout-radio-card');
+            if (card) card.classList.toggle('is-selected', radio.checked);
+        });
+
+        if (cardPanel) {
+            cardPanel.hidden = !isOnline;
+        }
+
+        if (summaryPayment) {
+            summaryPayment.textContent = isOnline ? 'Credit / Debit Card' : 'Cash on Delivery';
+        }
+        if (summaryLimit) {
+            summaryLimit.textContent = Number.isFinite(activeLimit) ? formatInr(activeLimit) : 'No Limit';
+        }
+        if (summaryTotalLabel) {
+            summaryTotalLabel.textContent = isOnline ? 'Total Payable' : 'Payable on Delivery';
+        }
+        if (submitLabel) {
+            submitLabel.textContent = isOnline
+                ? 'Pay with Card & Place Order'
+                : 'Place Order (Cash on Delivery)';
+        }
+
+        let errorText = '';
+        if (!isOnline && cartTotal > codLimit) {
+            errorText = `COD is available only for orders up to ${formatInr(codLimit)}. Please choose online payment for higher order amounts.`;
+        } else if (isOnline && cartTotal > onlineLimit) {
+            errorText = `Online payment is available only for orders up to ${formatInr(onlineLimit)}. Please reduce your cart amount to continue.`;
+        }
+
+        const isBlocked = Boolean(errorText);
+        if (alertBox && alertMsg) {
+            alertMsg.textContent = errorText;
+            alertBox.hidden = !isBlocked;
+        }
+        if (submitBtn) {
+            submitBtn.disabled = isBlocked;
+        }
+        return !isBlocked;
+    };
+
+    paymentRadios.forEach((radio) => radio.addEventListener('change', validateSelectedPayment));
+    form.addEventListener('submit', (event) => {
+        if (!validateSelectedPayment()) {
+            event.preventDefault();
+        }
+    });
+    syncCardPreview();
+    validateSelectedPayment();
+})();
+
+(() => {
+    const form = document.getElementById('checkout-form');
+    const banner = document.getElementById('delivery-eta-banner');
+    const etaText = document.getElementById('delivery-eta-text');
+    const etaSub = document.getElementById('delivery-eta-sub');
+    const summaryEta = document.getElementById('summary-eta-label');
+    const pinInput = document.getElementById('id_shipping_pincode');
+    const stateInput = document.getElementById('id_shipping_state');
+    const addrRadios = Array.from(document.querySelectorAll('.js-checkout-address-radio'));
+    const paymentRadios = Array.from(document.querySelectorAll('.js-payment-radio'));
+
+    if (!form || !form.dataset.etaUrl) return;
+
+    const etaUrl = form.dataset.etaUrl;
+    const totalItems = form.dataset.totalItems || '1';
+    const PIN_RE = /^\d{6}$/;
+
+    let debounceTimer = null;
+    let activeController = null;
+    let lastKey = '';
+
+    const getActiveDestination = () => {
+        const selectedAddr = addrRadios.find((r) => r.checked);
+        const selectedPay = paymentRadios.find((r) => r.checked);
+        const paymentMethod = selectedPay ? selectedPay.value : 'cod';
+
+        if (selectedAddr && selectedAddr.value !== 'new') {
+            return {
+                pincode: (selectedAddr.dataset.pincode || '').trim(),
+                state: (selectedAddr.dataset.state || '').trim(),
+                paymentMethod,
+            };
+        }
+
+        return {
+            pincode: (pinInput ? pinInput.value : '').trim(),
+            state: (stateInput ? stateInput.value : '').trim(),
+            paymentMethod,
+        };
+    };
+
+    const formatShortRange = (isoFrom, isoTo) => {
+        if (!isoFrom || !isoTo) return '';
+        const opts = { day: '2-digit', month: 'short' };
+        const d1 = new Date(`${isoFrom}T00:00:00`);
+        const d2 = new Date(`${isoTo}T00:00:00`);
+        if (Number.isNaN(d1.getTime()) || Number.isNaN(d2.getTime())) return '';
+        return `${d1.toLocaleDateString('en-IN', opts)} – ${d2.toLocaleDateString('en-IN', opts)}`;
+    };
+
+    const resetEta = () => {
+        lastKey = '';
+        if (activeController) {
+            activeController.abort();
+            activeController = null;
+        }
+        if (banner) {
+            banner.hidden = true;
+            banner.classList.remove('is-loading', 'is-error');
+        }
+        if (summaryEta) {
+            summaryEta.textContent = 'Enter PIN';
+        }
+    };
+
+    const fetchEta = async () => {
+        const { pincode, state, paymentMethod } = getActiveDestination();
+        if (!PIN_RE.test(pincode)) {
+            resetEta();
+            return;
+        }
+
+        const key = `${pincode}|${state}|${paymentMethod}`;
+        if (key === lastKey) return;
+        lastKey = key;
+
+        if (activeController) activeController.abort();
+        activeController = new AbortController();
+
+        if (banner) {
+            banner.hidden = false;
+            banner.classList.remove('is-error');
+            banner.classList.add('is-loading');
+        }
+        if (etaText) etaText.textContent = 'Calculating estimated delivery...';
+        if (etaSub) etaSub.textContent = `Checking transit window for PIN ${pincode}`;
+        if (summaryEta) summaryEta.textContent = 'Checking...';
+
+        try {
+            const params = new URLSearchParams({
+                pincode,
+                state,
+                total_items: totalItems,
+                payment_method: paymentMethod,
+            });
+            const response = await fetch(`${etaUrl}?${params.toString()}`, {
+                method: 'GET',
+                headers: { Accept: 'application/json' },
+                credentials: 'same-origin',
+                signal: activeController.signal,
+            });
+            const data = await response.json();
+
+            if (!response.ok || data.error) {
+                lastKey = '';
+                if (banner) {
+                    banner.classList.remove('is-loading');
+                    banner.classList.add('is-error');
+                }
+                if (etaText) etaText.textContent = data.error || 'Could not estimate delivery date.';
+                if (etaSub) etaSub.textContent = 'You can still continue placing your order.';
+                if (summaryEta) summaryEta.textContent = 'Unavailable';
+                return;
+            }
+
+            if (banner) {
+                banner.hidden = false;
+                banner.classList.remove('is-loading', 'is-error');
+            }
+            if (etaText) etaText.textContent = data.display_text || 'Delivery estimate ready';
+            if (etaSub) {
+                const modeLabel = data.source === 'ml'
+                    ? 'Estimated from PIN zone, order size & dispatch timing (Sundays skipped).'
+                    : 'Standard regional estimate (Sundays skipped).';
+                etaSub.textContent = modeLabel;
+            }
+            if (summaryEta) {
+                const shortRange = formatShortRange(data.estimated_date_from, data.estimated_date_to);
+                summaryEta.textContent = shortRange || `${data.min_days}-${data.max_days} days`;
+            }
+        } catch (err) {
+            if (err && err.name === 'AbortError') return;
+            lastKey = '';
+            if (banner) {
+                banner.classList.remove('is-loading');
+                banner.classList.add('is-error');
+            }
+            if (etaText) etaText.textContent = 'Delivery estimate temporarily unavailable.';
+            if (etaSub) etaSub.textContent = 'Estimated date will be saved when you place the order.';
+            if (summaryEta) summaryEta.textContent = 'Unavailable';
+        }
+    };
+
+    const scheduleEta = (delayMs = 260) => {
+        clearTimeout(debounceTimer);
+        debounceTimer = setTimeout(fetchEta, delayMs);
+    };
+
+    addrRadios.forEach((radio) => radio.addEventListener('change', () => scheduleEta(0)));
+    paymentRadios.forEach((radio) => radio.addEventListener('change', () => scheduleEta(0)));
+
+    if (pinInput) {
+        pinInput.addEventListener('input', () => {
+            const val = (pinInput.value || '').trim();
+            if (!PIN_RE.test(val)) {
+                clearTimeout(debounceTimer);
+                resetEta();
+                return;
+            }
+            scheduleEta(420);
+        });
+        ['change', 'blur'].forEach((evt) => pinInput.addEventListener(evt, () => scheduleEta(220)));
+        pinInput.addEventListener('paste', () => scheduleEta(450));
+    }
+
+    if (stateInput) {
+        ['change', 'blur'].forEach((evt) => stateInput.addEventListener(evt, () => scheduleEta(80)));
+    }
+
+    fetchEta();
+})();
+</script>
+{% endblock %}

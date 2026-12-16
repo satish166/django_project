@@ -1,0 +1,432 @@
+{
+  "disk_report": {
+    "headphones": {
+      "raw": 600,
+      "splits": {
+        "train": 350,
+        "validation": 75,
+        "test": 75
+      },
+      "extensions": {
+        "train": {
+          ".jpg": 350
+        },
+        "validation": {
+          ".jpg": 75
+        },
+        "test": {
+          ".jpg": 75
+        }
+      },
+      "used_total": 500,
+      "unused_from_raw": 100
+    },
+    "keyboard": {
+      "raw": 600,
+      "splits": {
+        "train": 350,
+        "validation": 75,
+        "test": 75
+      },
+      "extensions": {
+        "train": {
+          ".jpg": 350
+        },
+        "validation": {
+          ".jpg": 75
+        },
+        "test": {
+          ".jpg": 75
+        }
+      },
+      "used_total": 500,
+      "unused_from_raw": 100
+    },
+    "mug": {
+      "raw": 600,
+      "splits": {
+        "train": 350,
+        "validation": 75,
+        "test": 75
+      },
+      "extensions": {
+        "train": {
+          ".jpg": 350
+        },
+        "validation": {
+          ".jpg": 75
+        },
+        "test": {
+          ".jpg": 75
+        }
+      },
+      "used_total": 500,
+      "unused_from_raw": 100
+    },
+    "wallet": {
+      "raw": 600,
+      "splits": {
+        "train": 350,
+        "validation": 75,
+        "test": 75
+      },
+      "extensions": {
+        "train": {
+          ".jpg": 345,
+          ".webp": 5
+        },
+        "validation": {
+          ".jpg": 75
+        },
+        "test": {
+          ".jpg": 73,
+          ".webp": 2
+        }
+      },
+      "used_total": 500,
+      "unused_from_raw": 100
+    }
+  },
+  "skipped_by_tf": [
+    {
+      "split": "train",
+      "class": "wallet",
+      "file": "ov_0f6ac44e1b6b4c92.webp",
+      "ext": ".webp"
+    },
+    {
+      "split": "train",
+      "class": "wallet",
+      "file": "ov_321067a8056244c3.webp",
+      "ext": ".webp"
+    },
+    {
+      "split": "train",
+      "class": "wallet",
+      "file": "ov_5da1a5555622403f.webp",
+      "ext": ".webp"
+    },
+    {
+      "split": "train",
+      "class": "wallet",
+      "file": "ov_cbfb92890f12482e.webp",
+      "ext": ".webp"
+    },
+    {
+      "split": "train",
+      "class": "wallet",
+      "file": "ov_e8aff8bfcadb46c5.webp",
+      "ext": ".webp"
+    },
+    {
+      "split": "test",
+      "class": "wallet",
+      "file": "ov_5798eb7975d54ae5.webp",
+      "ext": ".webp"
+    },
+    {
+      "split": "test",
+      "class": "wallet",
+      "file": "ov_5afa7d0167c14ff1.webp",
+      "ext": ".webp"
+    }
+  ],
+  "tf_decode_errors": [],
+  "baseline_model": {
+    "params": 4288196,
+    "size_mb": 49.12,
+    "metrics": {
+      "train": {
+        "loss": 1.1487,
+        "accuracy": 0.5025,
+        "tf_count": 1395
+      },
+      "validation": {
+        "loss": 1.328,
+        "accuracy": 0.41,
+        "tf_count": 300
+      },
+      "test": {
+        "loss": 1.3055,
+        "accuracy": 0.3926,
+        "tf_count": 298
+      }
+    },
+    "confusion_matrix": [
+      [
+        32,
+        3,
+        20,
+        20
+      ],
+      [
+        23,
+        4,
+        34,
+        14
+      ],
+      [
+        16,
+        5,
+        45,
+        9
+      ],
+      [
+        16,
+        8,
+        13,
+        36
+      ]
+    ],
+    "class_names": [
+      "headphones",
+      "keyboard",
+      "mug",
+      "wallet"
+    ],
+    "classification_report": {
+      "headphones": {
+        "precision": 0.367816091954023,
+        "recall": 0.4266666666666667,
+        "f1-score": 0.3950617283950617,
+        "support": 75.0
+      },
+      "keyboard": {
+        "precision": 0.2,
+        "recall": 0.05333333333333334,
+        "f1-score": 0.08421052631578947,
+        "support": 75.0
+      },
+      "mug": {
+        "precision": 0.4017857142857143,
+        "recall": 0.6,
+        "f1-score": 0.48128342245989303,
+        "support": 75.0
+      },
+      "wallet": {
+        "precision": 0.45569620253164556,
+        "recall": 0.4931506849315068,
+        "f1-score": 0.47368421052631576,
+        "support": 73.0
+      },
+      "accuracy": 0.3926174496644295,
+      "macro avg": {
+        "precision": 0.3563245021928457,
+        "recall": 0.3932876712328767,
+        "f1-score": 0.358559971924265,
+        "support": 298.0
+      },
+      "weighted avg": {
+        "precision": 0.35565757802949804,
+        "recall": 0.3926174496644295,
+        "f1-score": 0.3577873260276069,
+        "support": 298.0
+      }
+    },
+    "misclassified_count": 181,
+    "top_confused_pairs": [
+      {
+        "true": "keyboard",
+        "pred": "mug",
+        "count": 34
+      },
+      {
+        "true": "keyboard",
+        "pred": "headphones",
+        "count": 23
+      },
+      {
+        "true": "headphones",
+        "pred": "mug",
+        "count": 20
+      },
+      {
+        "true": "headphones",
+        "pred": "wallet",
+        "count": 20
+      },
+      {
+        "true": "mug",
+        "pred": "headphones",
+        "count": 16
+      },
+      {
+        "true": "wallet",
+        "pred": "headphones",
+        "count": 16
+      },
+      {
+        "true": "keyboard",
+        "pred": "wallet",
+        "count": 14
+      },
+      {
+        "true": "wallet",
+        "pred": "mug",
+        "count": 13
+      },
+      {
+        "true": "mug",
+        "pred": "wallet",
+        "count": 9
+      },
+      {
+        "true": "wallet",
+        "pred": "keyboard",
+        "count": 8
+      },
+      {
+        "true": "mug",
+        "pred": "keyboard",
+        "count": 5
+      },
+      {
+        "true": "headphones",
+        "pred": "keyboard",
+        "count": 3
+      }
+    ],
+    "sample_misclassified": [
+      {
+        "file": "mug/ec30b1516bf8210c.jpg",
+        "true": "mug",
+        "pred": "headphones",
+        "confidence": 0.8833,
+        "true_prob": 0.0046
+      },
+      {
+        "file": "keyboard/52d578997e71c8a3.jpg",
+        "true": "keyboard",
+        "pred": "wallet",
+        "confidence": 0.7894,
+        "true_prob": 0.0593
+      },
+      {
+        "file": "keyboard/a3196fa577444985.jpg",
+        "true": "keyboard",
+        "pred": "wallet",
+        "confidence": 0.7466,
+        "true_prob": 0.0652
+      },
+      {
+        "file": "keyboard/93d9f743e3451119.jpg",
+        "true": "keyboard",
+        "pred": "headphones",
+        "confidence": 0.7329,
+        "true_prob": 0.1528
+      },
+      {
+        "file": "keyboard/cf5ba3c6ab7a5e8a.jpg",
+        "true": "keyboard",
+        "pred": "wallet",
+        "confidence": 0.6993,
+        "true_prob": 0.0693
+      },
+      {
+        "file": "wallet/ov_35cfff59204945d3.jpg",
+        "true": "wallet",
+        "pred": "headphones",
+        "confidence": 0.6906,
+        "true_prob": 0.176
+      },
+      {
+        "file": "keyboard/05541a1095b3443f.jpg",
+        "true": "keyboard",
+        "pred": "headphones",
+        "confidence": 0.6712,
+        "true_prob": 0.2686
+      },
+      {
+        "file": "headphones/b1be9f1417efdf86.jpg",
+        "true": "headphones",
+        "pred": "wallet",
+        "confidence": 0.6472,
+        "true_prob": 0.1171
+      },
+      {
+        "file": "headphones/10e3cd3afcff864a.jpg",
+        "true": "headphones",
+        "pred": "wallet",
+        "confidence": 0.6357,
+        "true_prob": 0.2854
+      },
+      {
+        "file": "wallet/b7b84cf3b8a631f2.jpg",
+        "true": "wallet",
+        "pred": "headphones",
+        "confidence": 0.6337,
+        "true_prob": 0.0878
+      },
+      {
+        "file": "wallet/ov_66ead20863c041b5.jpg",
+        "true": "wallet",
+        "pred": "headphones",
+        "confidence": 0.5782,
+        "true_prob": 0.0638
+      },
+      {
+        "file": "headphones/3d31ee88f286f85a.jpg",
+        "true": "headphones",
+        "pred": "wallet",
+        "confidence": 0.5773,
+        "true_prob": 0.1582
+      },
+      {
+        "file": "headphones/14eaab08037c5b17.jpg",
+        "true": "headphones",
+        "pred": "wallet",
+        "confidence": 0.5685,
+        "true_prob": 0.1956
+      },
+      {
+        "file": "keyboard/08c1190e1a2f3d89.jpg",
+        "true": "keyboard",
+        "pred": "mug",
+        "confidence": 0.559,
+        "true_prob": 0.2443
+      },
+      {
+        "file": "keyboard/4f514936ece6fc3a.jpg",
+        "true": "keyboard",
+        "pred": "mug",
+        "confidence": 0.5576,
+        "true_prob": 0.2043
+      },
+      {
+        "file": "keyboard/5373aa665cc142e8.jpg",
+        "true": "keyboard",
+        "pred": "mug",
+        "confidence": 0.5566,
+        "true_prob": 0.2216
+      },
+      {
+        "file": "keyboard/d81a1c19c88d62d0.jpg",
+        "true": "keyboard",
+        "pred": "wallet",
+        "confidence": 0.5565,
+        "true_prob": 0.0898
+      },
+      {
+        "file": "keyboard/4fc3f6bf94e6a853.jpg",
+        "true": "keyboard",
+        "pred": "headphones",
+        "confidence": 0.5525,
+        "true_prob": 0.2329
+      },
+      {
+        "file": "mug/078d6928d2217dbc.jpg",
+        "true": "mug",
+        "pred": "headphones",
+        "confidence": 0.5452,
+        "true_prob": 0.1003
+      },
+      {
+        "file": "wallet/855f34f49b8a65c5.jpg",
+        "true": "wallet",
+        "pred": "headphones",
+        "confidence": 0.5424,
+        "true_prob": 0.2515
+      }
+    ]
+  }
+}

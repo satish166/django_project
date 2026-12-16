@@ -1,0 +1,81 @@
+{% load static %}
+<section class="pdp-related-section" aria-labelledby="related-heading">
+    <div class="pdp-related-header">
+        <h2 id="related-heading" class="pdp-related-title">{{ section_title|default:"Related Products" }}</h2>
+        <a href="{% url 'shop' %}" class="text-action-btn">View All</a>
+    </div>
+
+    <div class="product-grid">
+        {% for related in recommended_products %}
+        <article class="product-card">
+            <div class="product-card-media">
+                <a href="{% url 'product-detail-page' related.pk %}" class="product-card-media-link">
+                    {% if related.image %}
+                    <img class="product-card-img" src="{{ related.image }}" alt="{{ related.name }}">
+                    {% else %}
+                    <img class="product-card-img" src="{% static 'images/sample-product.svg' %}" alt="{{ related.name }}">
+                    {% endif %}
+                </a>
+
+                {% if related.stock > 0 %}
+                <span class="stock-badge stock-badge-in">In Stock</span>
+                {% else %}
+                <span class="stock-badge stock-badge-out">Out of Stock</span>
+                {% endif %}
+
+                <form method="POST" action="{% url 'toggle-wishlist' related.pk %}" class="js-wishlist-form">
+                    {% csrf_token %}
+                    <button type="submit"
+                        class="wishlist-card-btn {% if related.pk in wishlist_product_ids %}is-wishlisted{% endif %}"
+                        data-wishlist-product-id="{{ related.pk }}"
+                        aria-label="{% if related.pk in wishlist_product_ids %}Remove {{ related.name }} from wishlist{% else %}Add {{ related.name }} to wishlist{% endif %}"
+                        aria-pressed="{% if related.pk in wishlist_product_ids %}true{% else %}false{% endif %}">
+                        <i class="bi {% if related.pk in wishlist_product_ids %}bi-heart-fill{% else %}bi-heart{% endif %}" aria-hidden="true"></i>
+                    </button>
+                </form>
+            </div>
+
+            <div class="product-card-body">
+                <div class="product-card-meta">
+                    <span class="product-category-btn">
+                        {{ related.category.name }}
+                    </span>
+
+                    <span class="product-stock-count">
+                        {{ related.stock }} in stock
+                    </span>
+                </div>
+
+                <h3 class="product-card-title">
+                    <a href="{% url 'product-detail-page' related.pk %}">{{ related.name }}</a>
+                </h3>
+
+                <p class="product-card-desc">
+                    {{ related.description|truncatewords:12 }}
+                </p>
+
+                <div class="product-card-price-row">
+                    <span class="product-price">
+                        ₹{{ related.price }}
+                    </span>
+                </div>
+
+                <div class="product-card-actions">
+                    <form method="POST" action="{% url 'add-to-cart' related.pk %}">
+                        {% csrf_token %}
+                        <button type="submit" class="btn-add-cart" {% if related.stock <= 0 %}disabled{% endif %}>
+                            <i class="bi bi-bag-plus" aria-hidden="true"></i>
+                            <span>{% if related.stock > 0 %}Add to Cart{% else %}Unavailable{% endif %}</span>
+                        </button>
+                    </form>
+                    <a href="{% url 'product-detail-page' related.pk %}" class="btn-view-details">
+                        View Details
+                    </a>
+                </div>
+            </div>
+        </article>
+        {% empty %}
+        <p>No related products found.</p>
+        {% endfor %}
+    </div>
+</section>

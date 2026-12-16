@@ -1,0 +1,11 @@
+venv/
+__pycache__/
+*.py[cod]
+*.sqlite3
+*.log
+logs/
+.env
+.env.*
+products_app/image_classification/
+delivery_ml/
+fraud_ml/

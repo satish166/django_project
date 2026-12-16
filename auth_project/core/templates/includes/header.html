@@ -1,0 +1,19 @@
+{% if not site_settings or site_settings.header_enabled %}
+<header class="site-header sticky-header">
+    <div class="header-container">
+        <a href="/" class="site-logo">
+            {% if site_settings.logo_url %}
+                <img src="{{ site_settings.logo_url }}" alt="{{ site_settings.site_name|default:'Verve Store' }}">
+            {% else %}
+                {{ site_settings.site_name|default:"Verve Store" }}
+            {% endif %}
+        </a>
+
+        <nav class="main-navigation" aria-label="Main navigation">
+            {% for item in header_items %}
+                <a href="{{ item.url }}">{{ item.title }}</a>
+            {% endfor %}
+        </nav>
+    </div>
+</header>
+{% endif %}

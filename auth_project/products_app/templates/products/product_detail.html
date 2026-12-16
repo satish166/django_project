@@ -16,8 +16,7 @@
                 <a
                     href="{% if request.user.is_authenticated %}{% url 'dashboard' %}{% else %}{% url 'home' %}{% endif %}">Home</a>
                 <span aria-hidden="true">/</span>
-                <a
-                    href="{% url 'shop' %}?category={{ product.category.slug }}">{{ product.category.name }}</a>
+                <a href="{% url 'shop' %}?category={{ product.category.slug }}">{{ product.category.name }}</a>
                 <span aria-hidden="true">/</span>
                 <span>{{ product.name }}</span>
             </nav>
@@ -40,8 +39,7 @@
 
                 <div class="pdp-info-card">
                     <div class="pdp-meta-row">
-                        <a href="{% url 'shop' %}?category={{ product.category.slug }}"
-                            class="pdp-category-pill">{{ product.category.name }}</a>
+                        <a href="{% url 'shop' %}?category={{ product.category.slug }}" class="pdp-category-pill">{{ product.category.name }}</a>
                         <span class="pdp-stock-label">
                             {% if product.stock > 0 %}
                             {{ product.stock }} unit{{ product.stock|pluralize }} available
@@ -76,12 +74,22 @@
                                 <i class="bi bi-bag-plus" aria-hidden="true"></i>
                                 <span>{% if product.stock > 0 %}Add to Cart{% else %}Out of Stock{% endif %}</span>
                             </button>
-                            <a href="{% url 'shop' %}"
-                                class="btn-secondary-store">
+                            <button type="submit"
+                                form="pdp-wishlist-form"
+                                class="btn-secondary-store js-pdp-wishlist-btn {% if product.id in wishlist_product_ids %}is-wishlisted{% endif %}"
+                                data-wishlist-product-id="{{ product.id }}"
+                                aria-pressed="{% if product.id in wishlist_product_ids %}true{% else %}false{% endif %}">
+                                <i class="bi {% if product.id in wishlist_product_ids %}bi-heart-fill{% else %}bi-heart{% endif %}" aria-hidden="true"></i>
+                                <span>{% if product.id in wishlist_product_ids %}Wishlisted{% else %}Save to Wishlist{% endif %}</span>
+                            </button>
+                            <a href="{% url 'shop' %}" class="btn-secondary-store">
                                 <i class="bi bi-arrow-left" aria-hidden="true"></i>
                                 <span>Back to Catalog</span>
                             </a>
                         </div>
+                    </form>
+                    <form id="pdp-wishlist-form" method="POST" action="{% url 'toggle-wishlist' product.id %}" class="js-wishlist-form" hidden>
+                        {% csrf_token %}
                     </form>
 
                     <ul class="pdp-highlights">
@@ -92,87 +100,11 @@
                 </div>
             </section>
 
-            <!-- Static Related Products -->
-            <section class="pdp-related-section" aria-labelledby="related-heading">
-                <div class="pdp-related-header">
-                    <h2 id="related-heading" class="pdp-related-title">Related Products</h2>
-                    <a href="{% url 'shop' %}"
-                        class="text-action-btn">View All</a>
-                </div>
-
-                <div class="product-grid">
-                    <article class="product-card">
-                        <div class="product-card-media">
-                            <img class="product-card-img" src="{% static 'images/sample-product.svg' %}"
-                                alt="Laptop Stand">
-                            <span class="stock-badge stock-badge-in">In Stock</span>
-                        </div>
-                        <div class="product-card-body">
-                            <div class="product-card-meta">
-                                <span class="product-category-btn">Workspace</span>
-                                <span class="product-stock-count">16 in stock</span>
-                            </div>
-                            <h3 class="product-card-title">Laptop Stand</h3>
-                            <p class="product-card-desc">Ergonomic aluminum stand for clean desk setup.</p>
-                            <div class="product-card-price-row">
-                                <span class="product-price">₹999.00</span>
-                            </div>
-                            <div class="product-card-actions">
-                                <button type="button" class="btn-add-cart">
-                                    <i class="bi bi-bag-plus" aria-hidden="true"></i>
-                                    <span>Add to Cart</span>
-                                </button>
-                                <button type="button" class="btn-view-details">View Details</button>
-                            </div>
-                        </div>
-                    </article>
-
-                    <article class="product-card">
-                        <div class="product-card-media">
-                            <img class="product-card-img" src="{% static 'images/sample-product.svg' %}"
-                                alt="Ceramic Coffee Mug">
-                            <span class="stock-badge stock-badge-in">In Stock</span>
-                        </div>
-                        <div class="product-card-body">
-                            <div class="product-card-meta">
-                                <span class="product-category-btn">Home &amp; Living</span>
-                                <span class="product-stock-count">25 in stock</span>
-                            </div>
-                            <h3 class="product-card-title">Ceramic Coffee Mug</h3>
-                            <p class="product-card-desc">Matte stoneware mug crafted for everyday warmth.</p>
-                            <div class="product-card-price-row">
-                                <span class="product-price">₹499.00</span>
-                            </div>
-                            <div class="product-card-actions">
-                                <button type="button" class="btn-add-cart">
-                                    <i class="bi bi-bag-plus" aria-hidden="true"></i>
-                                    <span>Add to Cart</span>
-                                </button>
-                                <button type="button" class="btn-view-details">View Details</button>
-                            </div>
-                        </div>
-                    </article>
-                </div>
-            </section>
+            <!-- Apriori Recommended Products -->
+            {% include 'products/partials/recommended_products.html' with section_title="Related Products" %}
         </div>
     </main>
 
-    <footer class="site-footer">
-        <div class="container footer-inner">
-            <div class="footer-brand">
-                <span class="footer-brand-name">Verve Store</span>
-                <p class="footer-copy">Modern curated essentials built with Django.</p>
-            </div>
-            <div class="footer-links">
-                <a
-                    href="{% if request.user.is_authenticated %}{% url 'dashboard' %}{% else %}{% url 'home' %}{% endif %}">Home</a>
-                <a
-                    href="{% url 'shop' %}">Shop</a>
-                <a href="{% url 'cart' %}">Cart</a>
-            </div>
-        </div>
-    </footer>
-
-    {% include 'products/partials/account_modal.html' %}
+    {% include 'products/partials/store_footer.html' %}
 </div>
 {% endblock %}

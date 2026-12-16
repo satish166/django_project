@@ -1,0 +1,149 @@
+{% extends 'products/base_store.html' %}
+{% load static %}
+
+{% block title %}My Wishlist | Verve Store{% endblock %}
+
+{% block body %}
+<div id="wishlist-app" class="store-app">
+    <input type="checkbox" id="mobile-nav-toggle" class="drawer-toggle" aria-hidden="true">
+
+    {% include 'products/partials/store_header.html' %}
+
+    <main class="wishlist-page">
+        <div class="container">
+            <nav class="cart-breadcrumb" aria-label="Breadcrumb">
+                <a href="{% if request.user.is_authenticated %}{% url 'dashboard' %}{% else %}{% url 'home' %}{% endif %}">Home</a>
+                <span aria-hidden="true">/</span>
+                <a href="{% url 'shop' %}">Shop</a>
+                <span aria-hidden="true">/</span>
+                <span>Wishlist</span>
+            </nav>
+
+            <!-- Dedicated Wishlist Hero Strip -->
+            <section class="wishlist-hero-banner" aria-labelledby="wishlist-page-heading">
+                <div class="wishlist-hero-left">
+                    <span class="wishlist-hero-emblem" aria-hidden="true">
+                        <i class="bi bi-heart-fill"></i>
+                    </span>
+                    <div>
+                        <div class="wishlist-title-line">
+                            <h1 id="wishlist-page-heading" class="wishlist-page-title">Saved Wishlist</h1>
+                            <span class="wishlist-count-pill">
+                                <span id="wishlist-page-count">{{ wishlist_count|default:0 }}</span> item{{ wishlist_count|pluralize }}
+                            </span>
+                        </div>
+                        <p class="wishlist-page-subtitle">
+                            {% if wishlist_items %}
+                            Your favorite products saved in one place — move any item straight to your cart whenever you're ready.
+                            {% else %}
+                            Bookmark products you love while browsing the catalog to revisit or move them to your bag anytime.
+                            {% endif %}
+                        </p>
+                    </div>
+                </div>
+
+                <div class="wishlist-hero-actions">
+                    <a href="{% url 'shop' %}" class="btn-secondary-store">
+                        <i class="bi bi-grid" aria-hidden="true"></i>
+                        <span>Browse Shop</span>
+                    </a>
+                    {% if wishlist_items %}
+                    <form method="POST" action="{% url 'clear-wishlist' %}">
+                        {% csrf_token %}
+                        <button type="submit" class="btn-wishlist-clear">
+                            <i class="bi bi-trash3" aria-hidden="true"></i>
+                            <span>Clear All</span>
+                        </button>
+                    </form>
+                    {% endif %}
+                </div>
+            </section>
+
+            {% if wishlist_items %}
+            <section class="wishlist-grid" id="wishlist-grid" aria-label="Saved wishlist items">
+                {% for product in wishlist_items %}
+                <article class="wishlist-card" data-wishlist-card="{{ product.id }}">
+                    <div class="wishlist-card-media">
+                        <a href="{% url 'product-detail-page' product.id %}" class="wishlist-media-link">
+                            {% if product.image %}
+                            <img class="wishlist-card-img" src="{{ product.image }}" alt="{{ product.name }}">
+                            {% else %}
+                            <img class="wishlist-card-img" src="{% static 'images/sample-product.svg' %}" alt="{{ product.name }}">
+                            {% endif %}
+                        </a>
+
+                        {% if product.stock > 0 %}
+                        <span class="stock-badge stock-badge-in">In Stock</span>
+                        {% else %}
+                        <span class="stock-badge stock-badge-out">Out of Stock</span>
+                        {% endif %}
+
+                        <form method="POST" action="{% url 'toggle-wishlist' product.id %}" class="js-wishlist-form">
+                            {% csrf_token %}
+                            <button type="submit" class="wishlist-card-btn is-wishlisted"
+                                data-wishlist-product-id="{{ product.id }}"
+                                aria-label="Remove {{ product.name }} from wishlist"
+                                title="Remove from Wishlist">
+                                <i class="bi bi-heart-fill" aria-hidden="true"></i>
+                            </button>
+                        </form>
+                    </div>
+
+                    <div class="wishlist-card-body">
+                        <div class="wishlist-card-meta">
+                            <a href="{% url 'shop' %}?category={{ product.category.slug }}" class="product-category-btn">
+                                {{ product.category.name }}
+                            </a>
+                            <span class="product-stock-count">{{ product.stock }} left</span>
+                        </div>
+
+                        <h2 class="wishlist-card-title">
+                            <a href="{% url 'product-detail-page' product.id %}">{{ product.name }}</a>
+                        </h2>
+                        <p class="wishlist-card-desc">{{ product.description|truncatewords:14 }}</p>
+
+                        <div class="wishlist-card-price-row">
+                            <span class="wishlist-card-price">₹{{ product.price }}</span>
+                            <a href="{% url 'product-detail-page' product.id %}" class="wishlist-details-link">
+                                Details <i class="bi bi-arrow-right-short" aria-hidden="true"></i>
+                            </a>
+                        </div>
+
+                        <form method="POST" action="{% url 'add-to-cart' product.id %}" class="wishlist-cart-form">
+                            {% csrf_token %}
+                            <button type="submit" class="btn-wishlist-move" {% if product.stock <= 0 %}disabled{% endif %}>
+                                <i class="bi bi-bag-plus" aria-hidden="true"></i>
+                                <span>{% if product.stock > 0 %}Add to Cart{% else %}Currently Unavailable{% endif %}</span>
+                            </button>
+                        </form>
+                    </div>
+                </article>
+                {% endfor %}
+            </section>
+            {% else %}
+            <section class="wishlist-empty-card" id="wishlist-empty-state" aria-label="Empty wishlist">
+                <div class="wishlist-empty-halo" aria-hidden="true">
+                    <i class="bi bi-heart"></i>
+                </div>
+                <h2 class="wishlist-empty-title">Your wishlist is empty</h2>
+                <p class="wishlist-empty-text">
+                    Tap the heart icon on any item in the Shop catalog or Dashboard to save your top picks here.
+                </p>
+                <div class="wishlist-empty-ctas">
+                    <a href="{% url 'shop' %}" class="btn-primary-store">
+                        <i class="bi bi-shop" aria-hidden="true"></i>
+                        <span>Explore Products</span>
+                    </a>
+                    <a href="{% url 'home' %}" class="btn-secondary-store">
+                        <i class="bi bi-fire" aria-hidden="true"></i>
+                        <span>View Trending Picks</span>
+                    </a>
+                </div>
+            </section>
+            {% endif %}
+        </div>
+    </main>
+
+    {% include 'products/partials/store_footer.html' %}
+</div>
+{% endblock %}

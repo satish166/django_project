@@ -1,0 +1,316 @@
+{% extends 'products/base_store.html' %}
+{% load static %}
+
+{% block title %}Order {{ order.order_number }} | Verve Store{% endblock %}
+
+{% block body %}
+<div class="store-app">
+    <input type="checkbox" id="mobile-nav-toggle" class="drawer-toggle" aria-hidden="true">
+
+    {% include 'products/partials/store_header.html' %}
+
+    <main class="cart-page orders-page-main">
+        <div class="container">
+            <nav class="cart-breadcrumb" aria-label="Breadcrumb">
+                <a href="{% url 'dashboard' %}">Home</a>
+                <span aria-hidden="true">/</span>
+                <a href="{% url 'orders' %}">My Orders</a>
+                <span aria-hidden="true">/</span>
+                <span aria-current="page">{{ order.order_number }}</span>
+            </nav>
+
+            {% if messages %}
+            <div class="store-alerts-stack" role="status" aria-live="polite">
+                {% for message in messages %}
+                <div class="store-alert-banner {% if 'error' in message.tags %}is-error{% else %}is-success{% endif %}">
+                    <i class="bi {% if 'error' in message.tags %}bi-exclamation-triangle-fill{% else %}bi-check-circle-fill{% endif %}" aria-hidden="true"></i>
+                    <span>{{ message }}</span>
+                </div>
+                {% endfor %}
+            </div>
+            {% endif %}
+
+            <!-- Order Summary Header Card -->
+            <section class="store-panel-card order-detail-hero">
+                <div class="order-detail-hero-left">
+                    <div class="order-detail-badges">
+                        <span class="home-status-pill is-{{ order.status }}">{{ order.get_status_display }}</span>
+                        <span class="order-payment-pill">
+                            <i class="bi bi-cash-coin" aria-hidden="true"></i>
+                            <span>{{ order.get_payment_method_display }}</span>
+                        </span>
+                    </div>
+                    <h1 class="order-detail-title">Order {{ order.order_number }}</h1>
+                    <p class="order-date-meta">Placed on {{ order.created_at|date:"d M Y, h:i A" }} &bull; Updated {{ order.updated_at|date:"d M Y, h:i A" }}</p>
+                    {% if order.delivered_at %}
+                    <span class="order-eta-pill is-delivered">
+                        <i class="bi bi-check-circle-fill" aria-hidden="true"></i>
+                        <span>Delivered on {{ order.delivered_at|date:"d M Y, h:i A" }}</span>
+                    </span>
+                    {% elif order.estimated_delivery_date and not order.is_cancelled %}
+                    <span class="order-eta-pill">
+                        <i class="bi bi-calendar-check" aria-hidden="true"></i>
+                        <span>Expected delivery by {{ order.estimated_delivery_date|date:"d M Y" }}</span>
+                    </span>
+                    {% endif %}
+                </div>
+
+                <div class="order-detail-hero-right">
+                    <div class="order-detail-total-box">
+                        <span>Total Amount</span>
+                        <strong>₹{{ order.total_amount|floatformat:2 }}</strong>
+                    </div>
+                    <div class="order-detail-top-actions">
+                        <a href="{% url 'orders' %}" class="btn-secondary-store">
+                            <i class="bi bi-arrow-left" aria-hidden="true"></i>
+                            <span>All Orders</span>
+                        </a>
+                        {% if order.can_cancel %}
+                        <form method="POST" action="{% url 'cancel-order' order.pk %}"
+                            onsubmit="return confirm('Are you sure you want to cancel order {{ order.order_number }}?');">
+                            {% csrf_token %}
+                            <button type="submit" class="btn-danger-store">
+                                <i class="bi bi-x-circle" aria-hidden="true"></i>
+                                <span>Cancel Order</span>
+                            </button>
+                        </form>
+                        {% endif %}
+                    </div>
+                </div>
+            </section>
+
+            <!-- Live Order Tracking Timeline -->
+            <section class="store-panel-card" aria-labelledby="tracking-heading">
+                <div class="panel-card-head">
+                    <div>
+                        <h2 id="tracking-heading" class="panel-card-title">Live Order Tracking</h2>
+                        <p class="panel-card-sub">Real-time status of your Cash on Delivery shipment.</p>
+                    </div>
+                </div>
+
+                {% if order.is_cancelled %}
+                <div class="order-cancelled-strip is-large">
+                    <i class="bi bi-x-octagon-fill" aria-hidden="true"></i>
+                    <div>
+                        <strong>Order Cancelled</strong>
+                        <p>This order was cancelled and all reserved product stock has been restored.</p>
+                    </div>
+                </div>
+                {% else %}
+                <ol class="order-tracker-timeline">
+                    {% for step in order.tracking_steps %}
+                    <li class="tracker-step {% if step.is_done %}is-done{% endif %} {% if step.is_current %}is-current{% endif %}">
+                        <span class="tracker-step-icon">
+                            <i class="bi {{ step.icon }}" aria-hidden="true"></i>
+                        </span>
+                        <div class="tracker-step-copy">
+                            <strong>{{ step.label }}</strong>
+                            <span>
+                                {% if step.is_current %}
+                                Current Stage
+                                {% elif step.is_done %}
+                                Completed
+                                {% else %}
+                                Upcoming
+                                {% endif %}
+                            </span>
+                        </div>
+                    </li>
+                    {% endfor %}
+                </ol>
+                {% endif %}
+            </section>
+
+            <!-- Order Items & Delivery Info Grid -->
+            <div class="order-detail-grid">
+                <section class="store-panel-card" aria-labelledby="order-items-heading">
+                    <div class="panel-card-head">
+                        <div>
+                            <h2 id="order-items-heading" class="panel-card-title">Order Items ({{ order_items|length }})</h2>
+                        </div>
+                    </div>
+
+                    <div class="order-detail-items-list">
+                        {% for item in order_items %}
+                        <div class="order-detail-item-row">
+                            <a href="{% url 'product-detail-page' item.product.pk %}" class="order-detail-thumb">
+                                {% if item.product.image %}
+                                <img src="{{ item.product.image }}" alt="{{ item.product.name }}">
+                                {% else %}
+                                <img src="{% static 'images/sample-product.svg' %}" alt="{{ item.product.name }}">
+                                {% endif %}
+                            </a>
+                            <div class="order-detail-item-info">
+                                <span class="cart-item-cat">{{ item.product.category.name }}</span>
+                                <a href="{% url 'product-detail-page' item.product.pk %}" class="order-detail-item-name">{{ item.product.name }}</a>
+                                <span class="order-detail-item-meta">₹{{ item.unit_price|floatformat:2 }} &times; {{ item.quantity }}</span>
+                            </div>
+                            <strong class="order-detail-line-total">₹{{ item.line_revenue|floatformat:2 }}</strong>
+                        </div>
+                        {% endfor %}
+                    </div>
+                </section>
+
+                <aside class="store-panel-card" aria-labelledby="delivery-info-heading">
+                    <div class="panel-card-head">
+                        <div>
+                            <h2 id="delivery-info-heading" class="panel-card-title">Shipping &amp; Payment</h2>
+                        </div>
+                    </div>
+
+                    <div class="shipping-detail-rows">
+                        <div class="shipping-detail-item">
+                            <span>Recipient</span>
+                            <strong>{{ order.shipping_name|default:request.user.display_name }}</strong>
+                        </div>
+                        <div class="shipping-detail-item">
+                            <span>Contact Number</span>
+                            <strong>{{ order.shipping_phone|default:"Not provided" }}</strong>
+                        </div>
+                        <div class="shipping-detail-item">
+                            <span>Delivery Address</span>
+                            <strong>{{ order.formatted_shipping_address|default:"No shipping address recorded" }}</strong>
+                        </div>
+                        <div class="shipping-detail-item">
+                            <span>Payment Method</span>
+                            <strong>{{ order.get_payment_method_display }}</strong>
+                        </div>
+                        {% if order.order_notes %}
+                        <div class="shipping-detail-item">
+                            <span>Delivery Notes</span>
+                            <strong>{{ order.order_notes }}</strong>
+                        </div>
+                        {% endif %}
+                    </div>
+                </aside>
+            </div>
+
+            <!-- Edit Order Panel (Allowed while Pending) -->
+            <section class="store-panel-card" id="edit-order-panel" aria-labelledby="edit-order-heading">
+                <div class="panel-card-head">
+                    <div>
+                        <h2 id="edit-order-heading" class="panel-card-title">Edit Order Details &amp; Quantities</h2>
+                        <p class="panel-card-sub">
+                            {% if order.can_edit %}
+                            Modify shipping address, phone, instructions, or item quantities while your order is pending confirmation.
+                            {% else %}
+                            Editing is disabled because this order is currently marked as "{{ order.get_status_display }}".
+                            {% endif %}
+                        </p>
+                    </div>
+                </div>
+
+                {% if order.can_edit %}
+                <form method="POST" action="{% url 'edit-order' order.pk %}" class="store-form-grid"
+                    data-pincode-group data-pincode-url="{% url 'pincode_lookup' %}">
+                    {% csrf_token %}
+
+                    {% if addresses %}
+                    <div class="store-field-group">
+                        <label for="id_apply_saved_address" class="store-field-label">Quick Switch to a Saved Address (Optional)</label>
+                        <select name="apply_saved_address" id="id_apply_saved_address" class="store-input">
+                            <option value="">Keep or edit fields manually below</option>
+                            {% for addr in addresses %}
+                            <option value="{{ addr.pk }}">{{ addr.get_label_display }} — {{ addr.full_name }} ({{ addr.formatted_address }})</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    {% endif %}
+
+                    <div class="store-field-row-2">
+                        <div class="store-field-group">
+                            <label for="edit_shipping_name" class="store-field-label">Recipient Full Name</label>
+                            <input type="text" id="edit_shipping_name" name="shipping_name"
+                                value="{{ order.shipping_name|default:request.user.display_name }}"
+                                class="store-input" required>
+                        </div>
+                        <div class="store-field-group">
+                            <label for="edit_shipping_phone" class="store-field-label">Phone Number</label>
+                            <input type="tel" id="edit_shipping_phone" name="shipping_phone"
+                                value="{{ order.shipping_phone }}"
+                                class="store-input" required>
+                        </div>
+                    </div>
+
+                    <div class="store-field-group">
+                        <label for="edit_shipping_line1" class="store-field-label">Address Line 1</label>
+                        <input type="text" id="edit_shipping_line1" name="shipping_address_line1"
+                            value="{{ order.shipping_address_line1 }}"
+                            class="store-input" required>
+                    </div>
+
+                    <div class="store-field-group">
+                        <label for="edit_shipping_line2" class="store-field-label">Address Line 2</label>
+                        <input type="text" id="edit_shipping_line2" name="shipping_address_line2"
+                            value="{{ order.shipping_address_line2 }}"
+                            class="store-input">
+                    </div>
+
+                    <div class="store-field-row-3">
+                        <div class="store-field-group">
+                            <label for="edit_shipping_pincode" class="store-field-label">PIN Code</label>
+                            <input type="text" id="edit_shipping_pincode" name="shipping_pincode"
+                                value="{{ order.shipping_pincode }}" class="store-input"
+                                placeholder="6-digit PIN" maxlength="6" inputmode="numeric" data-pincode-input required>
+                            <span class="pincode-lookup-status" data-pincode-status aria-live="polite"></span>
+                        </div>
+                        <div class="store-field-group">
+                            <label for="edit_shipping_city" class="store-field-label">City</label>
+                            <input type="text" id="edit_shipping_city" name="shipping_city"
+                                value="{{ order.shipping_city }}" class="store-input" placeholder="Auto-filled from PIN" data-city-input required>
+                        </div>
+                        <div class="store-field-group">
+                            <label for="edit_shipping_state" class="store-field-label">State</label>
+                            <input type="text" id="edit_shipping_state" name="shipping_state"
+                                value="{{ order.shipping_state }}" class="store-input" placeholder="Auto-filled from PIN" data-state-input required>
+                        </div>
+                    </div>
+
+                    <div class="store-field-group">
+                        <label for="edit_order_notes" class="store-field-label">Delivery Instructions</label>
+                        <textarea id="edit_order_notes" name="order_notes" rows="2" class="store-input store-textarea">{{ order.order_notes }}</textarea>
+                    </div>
+
+                    <div class="edit-order-qty-block">
+                        <h3 class="edit-qty-heading">Adjust Item Quantities (Set 0 to remove an item while keeping at least one item)</h3>
+                        <div class="edit-qty-list">
+                            {% for item in order_items %}
+                            <div class="edit-qty-row">
+                                <div class="edit-qty-info">
+                                    <strong>{{ item.product.name }}</strong>
+                                    <span>₹{{ item.unit_price|floatformat:2 }} each &bull; {{ item.product.stock }} additional in stock</span>
+                                </div>
+                                <div class="edit-qty-input-wrap">
+                                    <label for="qty_{{ item.pk }}" class="sr-only">Quantity for {{ item.product.name }}</label>
+                                    <input type="number"
+                                        id="qty_{{ item.pk }}"
+                                        name="qty_{{ item.pk }}"
+                                        min="0"
+                                        max="{{ item.quantity|add:item.product.stock }}"
+                                        value="{{ item.quantity }}"
+                                        class="store-input edit-qty-input">
+                                </div>
+                            </div>
+                            {% endfor %}
+                        </div>
+                    </div>
+
+                    <div class="store-form-actions">
+                        <button type="submit" class="btn-primary-store">
+                            <i class="bi bi-check2-circle" aria-hidden="true"></i>
+                            <span>Save Order Changes</span>
+                        </button>
+                    </div>
+                </form>
+                {% else %}
+                <div class="home-empty-orders">
+                    <p>This order can no longer be edited in place.</p>
+                </div>
+                {% endif %}
+            </section>
+        </div>
+    </main>
+
+    {% include 'products/partials/store_footer.html' %}
+</div>
+{% endblock %}

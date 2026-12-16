@@ -1,26 +1,41 @@
+import base64
 from decimal import Decimal, InvalidOperation
+from io import BytesIO
+import logging
 from urllib.parse import urlencode
 
 from django.contrib import messages
 from django.core.paginator import Paginator
-from django.db.models import Q, Sum
+from django.db.models import Q, Sum, Case, When, IntegerField
 from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.template.loader import render_to_string
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_POST
 from rest_framework import generics
-from .models import Category, Order, Product
+from .models import Category, Order, Product, OrderItem
 from .serializers import CategorySerializer, ProductSerializer
 from .services import (
     add_product_to_cart,
     clear_cart_entries,
+    clear_wishlist_entries,
+    generate_rules,
     get_cart_summary,
+    get_frequent_itemsets,
+    get_recommended_products_for_products,
     get_store_categories,
     get_store_header_context,
+    get_transactions,
+    get_wishlist_summary,
     remove_cart_entry,
+    toggle_wishlist_entry,
     update_cart_entry,
 )
+
+from PIL import Image, UnidentifiedImageError
+
+logger = logging.getLogger(__name__)
+
 
 
 PLP_PAGE_SIZE = 12
@@ -73,11 +88,42 @@ def _detect_price_preset(min_price, max_price):
     return 'custom'
 
 
+def _get_trending_products(limit=None):
+    """Return trending products from the cron-refreshed TrendingProduct snapshot table."""
+    from products_app.services.trending_service import get_trending_products
+
+    return get_trending_products(limit=limit)
+
+
 def get_plp_context(request=None):
-    """Return filtered, sorted, and paginated catalog context for the Product Listing Page."""
+    """Return filtered, sorted, and paginated catalog context."""
+
     params = request.GET if request is not None else {}
 
+    # Step 1: Get AI image search results from session
+    if request is not None and params.get('clear_image_search') == '1':
+        request.session.pop('image_search_results', None)
+        request.session.pop('image_search_preview', None)
+        request.session.pop('image_search_filename', None)
+
+    image_search_results = (
+        request.session.get('image_search_results', [])
+        if request is not None
+        else []
+    )
+    image_search_preview = (
+        request.session.get('image_search_preview', '')
+        if request is not None
+        else ''
+    )
+    image_search_filename = (
+        request.session.get('image_search_filename', '')
+        if request is not None
+        else ''
+    )
+
     selected_category = params.get('category', 'all').strip() or 'all'
+
     availability = params.get('availability', 'all').strip() or 'all'
     if availability not in {'all', 'in_stock', 'out_of_stock'}:
         availability = 'all'
@@ -87,17 +133,56 @@ def get_plp_context(request=None):
         sort_by = 'default'
 
     search_query = params.get('q', '').strip()
+    if request is not None and hasattr(request, 'session'):
+        if params.get('clear_recent_searches') == '1':
+            request.session.pop('recent_searches', None)
+        elif search_query:
+            existing_recent = [
+                str(term)
+                for term in request.session.get('recent_searches', [])
+                if str(term).strip().lower() != search_query.lower()
+            ]
+            request.session['recent_searches'] = [search_query, *existing_recent][:5]
+
     min_price = _parse_non_negative_decimal(params.get('min_price'))
     max_price = _parse_non_negative_decimal(params.get('max_price'))
 
-    base_products = Product.objects.filter(available=True).select_related('category')
+    # Step 2: Get available products
+    base_products = Product.objects.filter(
+        available=True
+    ).select_related('category')
+
     total_products_count = base_products.count()
 
-    filtered_products = base_products
+    # Step 3: Apply AI image search ranking
+    if image_search_results:
+        product_ids = [
+            item['product_id']
+            for item in image_search_results
+        ]
 
+        ranking_order = Case(
+            *[
+                When(pk=product_id, then=position)
+                for position, product_id in enumerate(product_ids)
+            ],
+            output_field=IntegerField()
+        )
+
+        filtered_products = base_products.filter(
+            id__in=product_ids
+        ).order_by(ranking_order)
+
+    else:
+        filtered_products = base_products
+
+    # Step 4: Category filter
     if selected_category != 'all':
-        filtered_products = filtered_products.filter(category__slug=selected_category)
+        filtered_products = filtered_products.filter(
+            category__slug=selected_category
+        )
 
+    # Step 5: Search filter
     if search_query:
         filtered_products = filtered_products.filter(
             Q(name__icontains=search_query)
@@ -105,44 +190,89 @@ def get_plp_context(request=None):
             | Q(category__name__icontains=search_query)
         )
 
+    # Step 6: Price filters
     if min_price is not None:
-        filtered_products = filtered_products.filter(price__gte=min_price)
-    if max_price is not None:
-        filtered_products = filtered_products.filter(price__lte=max_price)
+        filtered_products = filtered_products.filter(
+            price__gte=min_price
+        )
 
+    if max_price is not None:
+        filtered_products = filtered_products.filter(
+            price__lte=max_price
+        )
+
+    # Step 7: Availability filter
     if availability == 'in_stock':
         filtered_products = filtered_products.filter(stock__gt=0)
+
     elif availability == 'out_of_stock':
         filtered_products = filtered_products.filter(stock=0)
 
+    # Step 8: Sorting
     sort_mapping = {
         'default': ('id',),
         'price_asc': ('price', 'id'),
         'price_desc': ('-price', 'id'),
         'newest': ('-id',),
     }
-    filtered_products = filtered_products.order_by(*sort_mapping[sort_by])
 
+    # Default sorting preserves AI ranking during image search
+    if sort_by != 'default':
+        filtered_products = filtered_products.order_by(
+            *sort_mapping[sort_by]
+        )
+    elif not image_search_results:
+        filtered_products = filtered_products.order_by(
+            *sort_mapping['default']
+        )
+
+    # Step 9: Pagination
     paginator = Paginator(filtered_products, PLP_PAGE_SIZE)
-    page_obj = paginator.get_page(params.get('page', 1))
-    page_range = paginator.get_elided_page_range(page_obj.number, on_each_side=1, on_ends=1)
 
+    page_obj = paginator.get_page(
+        params.get('page', 1)
+    )
+
+    if image_search_results:
+        similarity_map = {
+            item['product_id']: max(0, min(100, round(float(item['similarity']) * 100)))
+            for item in image_search_results
+            if 'product_id' in item and 'similarity' in item
+        }
+        for product in page_obj.object_list:
+            product.similarity_pct = similarity_map.get(product.id)
+
+    page_range = paginator.get_elided_page_range(
+        page_obj.number,
+        on_each_side=1,
+        on_ends=1
+    )
+
+    # Step 10: Categories
     categories = get_store_categories()
 
+    # Step 11: Preserve filter query parameters
     query_params = {}
+
     if selected_category != 'all':
         query_params['category'] = selected_category
+
     if search_query:
         query_params['q'] = search_query
+
     if min_price is not None:
         query_params['min_price'] = str(min_price)
+
     if max_price is not None:
         query_params['max_price'] = str(max_price)
+
     if availability != 'all':
         query_params['availability'] = availability
+
     if sort_by != 'default':
         query_params['sort'] = sort_by
 
+    # Step 12: Return context
     return {
         'products': page_obj.object_list,
         'page_obj': page_obj,
@@ -152,15 +282,23 @@ def get_plp_context(request=None):
         'categories_count': categories.count(),
         'total_products_count': total_products_count,
         'filtered_products_count': paginator.count,
+        'trending_products': _get_trending_products(),
         'selected_category': selected_category,
         'search_query': search_query,
         'min_price_value': '' if min_price is None else str(min_price),
         'max_price_value': '' if max_price is None else str(max_price),
         'availability': availability,
         'sort_by': sort_by,
-        'active_price_preset': _detect_price_preset(min_price, max_price),
-        'has_active_filters': bool(query_params),
+        'active_price_preset': _detect_price_preset(
+            min_price,
+            max_price
+        ),
+        'has_active_filters': bool(query_params or image_search_results),
         'base_query': urlencode(query_params),
+        'image_search_results': image_search_results,
+        'image_search_preview': image_search_preview,
+        'image_search_filename': image_search_filename,
+        'is_image_search': bool(image_search_results),
     }
 
 
@@ -186,11 +324,11 @@ def get_home_dashboard_context(request):
         'categories_count': categories.count(),
         'total_products_count': active_products.count(),
         'featured_products': featured_products,
+        'trending_products': _get_trending_products(),
         'user_orders_count': 0,
         'user_completed_orders_count': 0,
         'user_total_spent': Decimal('0.00'),
         'user_recent_orders': [],
-        'store_analytics': None,
     })
 
     user = getattr(request, 'user', None)
@@ -210,12 +348,10 @@ def get_home_dashboard_context(request):
             'user_recent_orders': list(user_orders.order_by('-created_at', '-id')[:5]),
         })
 
-        if user.is_staff:
-            from analytics_app.services import get_sales_overview_context
-            context['store_analytics'] = get_sales_overview_context('all')
-
     return context
-
+    
+    
+        
 
 def home_dashboard_view(request, template_name='products/home_dashboard.html'):
     """Render the initial role-aware Home Dashboard before navigating to the Shop PLP."""
@@ -264,6 +400,16 @@ def _cart_json_response(request, message, status=200, ok=True):
     return JsonResponse(payload, status=status)
 
 
+def _get_apriori_recommended_products(product_names, limit=4):
+    """Return Apriori-recommended Products for the given seed product names."""
+    if not product_names:
+        return []
+    transactions = get_transactions()
+    frequent_itemsets = get_frequent_itemsets(transactions, min_support=0.06)
+    rules = generate_rules(frequent_itemsets, min_confidence=0.25, min_lift=1.0)
+    return get_recommended_products_for_products(product_names, rules, limit=limit)
+
+
 # Product Detail Page
 def product_detail_view(request, pk=None):
     product = get_object_or_404(
@@ -274,11 +420,23 @@ def product_detail_view(request, pk=None):
 
     context = get_store_header_context(request)
     context['product'] = product
+    context['recommended_products'] = _get_apriori_recommended_products([product.name], limit=4)
     return render(request, 'products/product_detail.html', context)
+
 
 # Shopping Cart Page
 def cart_view(request):
-    return render(request, 'products/cart.html', get_store_header_context(request))
+    from .constants import COD_MAX_ORDER_AMOUNT, ONLINE_MAX_ORDER_AMOUNT
+
+    context = get_store_header_context(request)
+    cart_product_names = [entry['product'].name for entry in context['cart_items']]
+    context['recommended_products'] = _get_apriori_recommended_products(
+        cart_product_names,
+        limit=4,
+    )
+    context['cod_max_amount'] = COD_MAX_ORDER_AMOUNT
+    context['online_max_amount'] = ONLINE_MAX_ORDER_AMOUNT
+    return render(request, 'products/cart.html', context)
 
 
 def add_to_cart(request, product_id=None, pk=None):
@@ -337,3 +495,104 @@ def clear_cart(request):
 
     messages.success(request, msg)
     return redirect('cart')
+
+
+def _wishlist_json_response(request, message, product_id=None, added=False, status=200):
+    summary = get_wishlist_summary(request)
+    return JsonResponse(
+        {
+            'message': message,
+            'product_id': product_id,
+            'added': added,
+            'wishlist_count': summary['wishlist_count'],
+            'wishlist_product_ids': sorted(summary['wishlist_product_ids']),
+        },
+        status=status,
+    )
+
+
+def wishlist_view(request):
+    context = get_store_header_context(request)
+    return render(request, 'products/wishlist.html', context)
+
+
+@require_POST
+def toggle_wishlist(request, product_id):
+    added, msg, status_code = toggle_wishlist_entry(request, product_id)
+    if _is_ajax(request):
+        return _wishlist_json_response(
+            request,
+            msg,
+            product_id=product_id,
+            added=added,
+            status=status_code,
+        )
+
+    messages.success(request, msg)
+    return redirect(_safe_redirect_target(request, fallback='wishlist'))
+
+
+@require_POST
+def clear_wishlist(request):
+    msg = clear_wishlist_entries(request)
+    if _is_ajax(request):
+        return _wishlist_json_response(request, msg, product_id=None, added=False, status=200)
+
+    messages.success(request, msg)
+    return redirect('wishlist')
+
+
+
+
+@require_POST
+def image_search_view(request):
+
+    uploaded_image = request.FILES.get('image')
+
+    # Step 1: Check image uploaded
+    if not uploaded_image:
+        messages.error(request, "Please upload an image.")
+        return redirect('shop')
+
+    # Step 2: Validate image
+    try:
+        image = Image.open(uploaded_image)
+        image.verify()
+
+        # Reopen image after verify
+        uploaded_image.seek(0)
+        image = Image.open(uploaded_image).convert("RGB")
+
+    except (UnidentifiedImageError, OSError):
+        messages.error(request, "Please upload a valid image.")
+        return redirect('shop')
+
+    # Step 3: AI image search (lazy import avoids loading PyTorch/CLIP on startup)
+    try:
+        from .services.image_search import search_products_by_image
+
+        results = search_products_by_image(image)
+
+        # Build compact JPEG preview thumbnail so user sees which photo was searched
+        preview_img = image.copy()
+        preview_img.thumbnail((180, 180))
+        thumb_buf = BytesIO()
+        preview_img.save(thumb_buf, format="JPEG", quality=82)
+        preview_b64 = base64.b64encode(thumb_buf.getvalue()).decode("ascii")
+
+        # Step 4: Save results & preview in session
+        request.session['image_search_results'] = results
+        request.session['image_search_preview'] = f"data:image/jpeg;base64,{preview_b64}"
+        request.session['image_search_filename'] = uploaded_image.name
+
+    except ImportError:
+        logger.warning("AI image search dependencies are not installed in this environment.")
+        messages.error(request, "AI Image Search is currently unavailable in this deployment environment.")
+        return redirect('shop')
+    except Exception:
+        logger.exception("AI image search failed.")
+        messages.error(request, "Image search failed. Please try again.")
+        return redirect('shop')
+
+    # Step 5: Redirect to shop
+    return redirect('shop')

@@ -147,10 +147,22 @@
                         <strong>₹{{ cart_subtotal|floatformat:2 }}</strong>
                     </div>
 
-                    <button type="button" id="checkout-btn" class="btn-checkout-primary">
+                    <a href="{% url 'checkout' %}" id="checkout-btn" class="btn-checkout-primary">
                         <span>Proceed to Checkout</span>
                         <i class="bi bi-arrow-right" aria-hidden="true"></i>
-                    </button>
+                    </a>
+
+                    {% if online_max_amount and cart_subtotal > online_max_amount %}
+                    <div class="store-alert-banner is-error cart-limit-note" role="alert">
+                        <i class="bi bi-exclamation-triangle-fill" aria-hidden="true"></i>
+                        <span>Order total exceeds the maximum online payment limit of ₹{{ online_max_amount|floatformat:0 }}. Please reduce quantities to check out.</span>
+                    </div>
+                    {% elif cod_max_amount and cart_subtotal > cod_max_amount %}
+                    <div class="store-alert-banner is-error cart-limit-note" role="status">
+                        <i class="bi bi-info-circle-fill" aria-hidden="true"></i>
+                        <span>COD is available only for orders up to ₹{{ cod_max_amount|floatformat:0 }}. Please choose online payment{% if online_max_amount %} (up to ₹{{ online_max_amount|floatformat:0 }}){% endif %} at checkout.</span>
+                    </div>
+                    {% endif %}
 
                     <ul class="summary-trust-list">
                         <li><i class="bi bi-shield-check" aria-hidden="true"></i> Safe &amp; secure payments</li>
@@ -173,31 +185,15 @@
                 </a>
             </div>
             {% endif %}
+
+            {% if cart_items %}
+            <!-- Apriori Recommended Products -->
+            {% include 'products/partials/recommended_products.html' with section_title="Related Products" %}
+            {% endif %}
         </div>
     </main>
 
-    <!-- Minimal Footer -->
-    <footer class="site-footer">
-        <div class="container footer-inner">
-            <div class="footer-brand">
-                <span class="footer-brand-name">Verve Store</span>
-                <p class="footer-copy">Modern curated essentials built with Django.</p>
-            </div>
-            <div class="footer-links">
-                <a
-                    href="{% if request.user.is_authenticated %}{% url 'dashboard' %}{% else %}{% url 'home' %}{% endif %}">Home</a>
-                <a href="{% url 'shop' %}">Shop</a>
-                <a href="{% url 'cart' %}">Cart</a>
-                {% if request.user.is_authenticated %}
-                <a href="#account-modal">Account</a>
-                {% else %}
-                <a href="{% url 'login' %}">Sign In</a>
-                {% endif %}
-            </div>
-        </div>
-    </footer>
-
-    {% include 'products/partials/account_modal.html' %}
+    {% include 'products/partials/store_footer.html' %}
 </div>
 {% endblock %}
 
@@ -206,7 +202,6 @@
     (function () {
         var promoBtn = document.getElementById('promo-apply-btn');
         var promoInput = document.getElementById('promo-code-input');
-        var checkoutBtn = document.getElementById('checkout-btn');
 
         if (promoBtn && window.showStoreToast) {
             promoBtn.addEventListener('click', function () {
@@ -215,12 +210,6 @@
                     code ? 'Promo code "' + code + '" is not valid right now.' : 'Enter a promo code first.',
                     true
                 );
-            });
-        }
-
-        if (checkoutBtn && window.showStoreToast) {
-            checkoutBtn.addEventListener('click', function () {
-                window.showStoreToast('Checkout flow coming soon — your cart items are saved.');
             });
         }
     })();

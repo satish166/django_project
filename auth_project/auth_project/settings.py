@@ -101,8 +101,8 @@ INSTALLED_APPS = [
     'django.contrib.staticfiles',
     'auth_app',
     'products_app',
-    'analytics_app',
-    'rest_framework',
+    'rest_framework',     
+    'core',
 ]
 
 AUTHENTICATION_BACKEND= [
@@ -134,6 +134,7 @@ TEMPLATES = [
                 'django.template.context_processors.request',
                 'django.contrib.auth.context_processors.auth',
                 'django.contrib.messages.context_processors.messages',
+                'core.context_processors.global_site_data',
             ],
         },
     },
@@ -257,4 +258,7 @@ EMAIL_HOST_PASSWORD = os.environ.get('EMAIL_HOST_PASSWORD', '')
 
 DEFAULT_FROM_EMAIL = EMAIL_HOST_USER
 SERVER_EMAIL = EMAIL_HOST_USER
+
+LOGIN_URL = 'login'
+LOGIN_REDIRECT_URL = 'dashboard'
 

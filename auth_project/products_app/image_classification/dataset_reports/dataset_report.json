@@ -1,0 +1,50 @@
+{
+    "keyboard": {
+        "total_images": 600,
+        "valid_unique_images": 600,
+        "corrupt_images": 0,
+        "duplicate_images": 0,
+        "unused_images": 100,
+        "splits": {
+            "train": 350,
+            "validation": 75,
+            "test": 75
+        }
+    },
+    "mug": {
+        "total_images": 600,
+        "valid_unique_images": 600,
+        "corrupt_images": 0,
+        "duplicate_images": 0,
+        "unused_images": 100,
+        "splits": {
+            "train": 350,
+            "validation": 75,
+            "test": 75
+        }
+    },
+    "headphones": {
+        "total_images": 600,
+        "valid_unique_images": 600,
+        "corrupt_images": 0,
+        "duplicate_images": 0,
+        "unused_images": 100,
+        "splits": {
+            "train": 350,
+            "validation": 75,
+            "test": 75
+        }
+    },
+    "wallet": {
+        "total_images": 600,
+        "valid_unique_images": 600,
+        "corrupt_images": 0,
+        "duplicate_images": 0,
+        "unused_images": 100,
+        "splits": {
+            "train": 350,
+            "validation": 75,
+            "test": 75
+        }
+    }
+}

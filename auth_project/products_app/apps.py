@@ -2,9 +2,10 @@ from django.apps import AppConfig
 
 
 def _on_user_logged_in(sender, request, user, **kwargs):
-    from .services import merge_session_cart_into_user
+    from .services import merge_session_cart_into_user, merge_session_wishlist_into_user
 
     merge_session_cart_into_user(request, user)
+    merge_session_wishlist_into_user(request, user)
 
 
 class ProductsAppConfig(AppConfig):

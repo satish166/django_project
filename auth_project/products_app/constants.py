@@ -1,0 +1,9 @@
+from decimal import Decimal
+
+COD_MAX_ORDER_AMOUNT = None
+ONLINE_MAX_ORDER_AMOUNT = None
+
+PAYMENT_METHOD_MAX_LIMITS = {
+    "cod": COD_MAX_ORDER_AMOUNT,
+    "online": ONLINE_MAX_ORDER_AMOUNT,
+}

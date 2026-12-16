@@ -1,12 +1,38 @@
 {% load static %}
-<div id="catalog-results"
-    data-filtered-count="{{ filtered_products_count }}"
+<div id="catalog-results" data-filtered-count="{{ filtered_products_count }}"
     data-results-text="Showing {{ filtered_products_count }} {% if filtered_products_count == 1 %}product{% else %}products{% endif %}">
+
+    {% if is_image_search %}
+    <div class="catalog-toolbar vs-results-banner" style="margin-bottom: 16px;">
+        <div class="vs-results-query-info">
+            {% if image_search_preview %}
+            <div class="vs-results-thumb-wrap">
+                <img src="{{ image_search_preview }}"
+                    alt="{{ image_search_filename|default:'Uploaded search image' }}"
+                    class="vs-results-thumb">
+            </div>
+            {% endif %}
+            <div>
+                <strong>Visual Search Results</strong>
+                <p class="results-summary" style="margin: 2px 0 0;">
+                    {% if image_search_filename %}
+                    Matches for uploaded image: <span class="vs-results-filename">{{ image_search_filename }}</span>
+                    {% else %}
+                    Sorted by uploaded image similarity
+                    {% endif %}
+                </p>
+            </div>
+        </div>
+        <a href="{% url 'shop' %}?clear_image_search=1#catalog-section" class="btn-secondary-store">
+            Clear Image Search
+        </a>
+    </div>
+    {% endif %}
 
     <div id="product-grid" class="product-grid" {% if not products %}hidden{% endif %}>
         {% for product in products %}
-        <article class="product-card" data-category="{{ product.category.slug }}"
-            data-price="{{ product.price }}" data-stock="{{ product.stock }}" data-id="{{ product.id }}">
+        <article class="product-card" data-category="{{ product.category.slug }}" data-price="{{ product.price }}"
+            data-stock="{{ product.stock }}" data-id="{{ product.id }}">
 
             <div class="product-card-media">
                 <a href="{% url 'product-detail-page' product.id %}" class="product-card-media-link">
@@ -22,10 +48,22 @@
                 {% else %}
                 <span class="stock-badge stock-badge-out">Out of Stock</span>
                 {% endif %}
-                <button type="button" class="wishlist-card-btn"
-                    aria-label="Add {{ product.name }} to wishlist">
-                    <i class="bi bi-heart" aria-hidden="true"></i>
-                </button>
+                {% if product.similarity_pct is not None %}
+                
+                <span class="stock-badge" style="top: auto; bottom: 10px; background: #4f46e5; color: #ffffff;">
+                    {{ product.similarity_pct }}% Match
+                </span>
+                {% endif %}
+                <form method="POST" action="{% url 'toggle-wishlist' product.id %}" class="js-wishlist-form">
+                    {% csrf_token %}
+                    <button type="submit"
+                        class="wishlist-card-btn {% if product.id in wishlist_product_ids %}is-wishlisted{% endif %}"
+                        data-wishlist-product-id="{{ product.id }}"
+                        aria-label="{% if product.id in wishlist_product_ids %}Remove {{ product.name }} from wishlist{% else %}Add {{ product.name }} to wishlist{% endif %}"
+                        aria-pressed="{% if product.id in wishlist_product_ids %}true{% else %}false{% endif %}">
+                        <i class="bi {% if product.id in wishlist_product_ids %}bi-heart-fill{% else %}bi-heart{% endif %}" aria-hidden="true"></i>
+                    </button>
+                </form>
             </div>
 
             <div class="product-card-body">
@@ -89,7 +127,8 @@
 
         <span class="pagination-meta" id="pagination-meta">
             {% if page_obj.paginator.count > 0 %}
-            Showing {{ page_obj.start_index }}–{{ page_obj.end_index }} of {{ page_obj.paginator.count }} products · Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }}
+            Showing {{ page_obj.start_index }}–{{ page_obj.end_index }} of {{ page_obj.paginator.count }} products ·
+            Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }}
             {% else %}
             Showing 0 of 0 products · Page 1 of 1
             {% endif %}
@@ -98,7 +137,8 @@
         <div class="pagination-controls" id="pagination-controls">
             {% if page_obj.has_previous %}
             <a href="?{% if base_query %}{{ base_query }}&amp;{% endif %}page={{ page_obj.previous_page_number }}#catalog-section"
-                class="page-btn" id="prev-page" data-page="{{ page_obj.previous_page_number }}" aria-label="Previous page">
+                class="page-btn" id="prev-page" data-page="{{ page_obj.previous_page_number }}"
+                aria-label="Previous page">
                 <i class="bi bi-chevron-left" aria-hidden="true"></i>
                 <span>Prev</span>
             </a>
@@ -110,14 +150,14 @@
             {% endif %}
 
             {% for page_item in page_range %}
-                {% if page_item == page_obj.paginator.ELLIPSIS %}
-                <span class="page-ellipsis" aria-hidden="true">{{ page_item }}</span>
-                {% elif page_item == page_obj.number %}
-                <span class="page-btn is-active" aria-current="page" data-page="{{ page_item }}">{{ page_item }}</span>
-                {% else %}
-                <a href="?{% if base_query %}{{ base_query }}&amp;{% endif %}page={{ page_item }}#catalog-section"
-                    class="page-btn" data-page="{{ page_item }}" aria-label="Page {{ page_item }}">{{ page_item }}</a>
-                {% endif %}
+            {% if page_item == page_obj.paginator.ELLIPSIS %}
+            <span class="page-ellipsis" aria-hidden="true">{{ page_item }}</span>
+            {% elif page_item == page_obj.number %}
+            <span class="page-btn is-active" aria-current="page" data-page="{{ page_item }}">{{ page_item }}</span>
+            {% else %}
+            <a href="?{% if base_query %}{{ base_query }}&amp;{% endif %}page={{ page_item }}#catalog-section"
+                class="page-btn" data-page="{{ page_item }}" aria-label="Page {{ page_item }}">{{ page_item }}</a>
+            {% endif %}
             {% endfor %}
 
             {% if page_obj.has_next %}

@@ -1,0 +1,443 @@
+{% extends 'products/base_store.html' %}
+
+{% block title %}My Profile &amp; Addresses | Verve Store{% endblock %}
+
+{% block body %}
+<div class="store-app">
+    <input type="checkbox" id="mobile-nav-toggle" class="drawer-toggle" aria-hidden="true">
+
+    {% include 'products/partials/store_header.html' %}
+
+    <main class="cart-page account-page-main">
+        <div class="container">
+            <nav class="cart-breadcrumb" aria-label="Breadcrumb">
+                <a href="{% if request.user.is_authenticated %}{% url 'dashboard' %}{% else %}{% url 'home' %}{% endif %}">Home</a>
+                <span aria-hidden="true">/</span>
+                <span aria-current="page">Profile &amp; Saved Addresses</span>
+            </nav>
+
+            <section class="account-hero-strip" aria-label="Profile overview">
+                <div class="account-hero-identity">
+                    <span class="account-hero-avatar">{{ request.user.display_name|slice:":2"|upper }}</span>
+                    <div>
+                        <span class="section-eyebrow">Customer Account</span>
+                        <h1 class="cart-page-title">{{ request.user.display_name }}</h1>
+                        <p class="cart-page-sub">
+                            {{ request.user.email|default:request.user.username }}
+                            {% if request.user.display_phone and request.user.display_phone != '—' %}
+                            &bull; {{ request.user.display_phone }}
+                            {% endif %}
+                        </p>
+                    </div>
+                </div>
+                <div class="account-hero-actions">
+                    <a href="{% url 'orders' %}" class="btn-secondary-store">
+                        <i class="bi bi-box-seam" aria-hidden="true"></i>
+                        <span>My Orders ({{ orders_count }})</span>
+                    </a>
+                    {% if next_url %}
+                    <a href="{{ next_url }}" class="btn-primary-store">
+                        <i class="bi bi-bag-check" aria-hidden="true"></i>
+                        <span>Return to Checkout</span>
+                    </a>
+                    {% else %}
+                    <a href="{% url 'shop' %}" class="btn-primary-store">
+                        <i class="bi bi-shop" aria-hidden="true"></i>
+                        <span>Continue Shopping</span>
+                    </a>
+                    {% endif %}
+                </div>
+            </section>
+
+            {% if messages %}
+            <div class="store-alerts-stack" role="status" aria-live="polite">
+                {% for message in messages %}
+                <div class="store-alert-banner {% if 'error' in message.tags %}is-error{% else %}is-success{% endif %}">
+                    <i class="bi {% if 'error' in message.tags %}bi-exclamation-triangle-fill{% else %}bi-check-circle-fill{% endif %}" aria-hidden="true"></i>
+                    <span>{{ message }}</span>
+                </div>
+                {% endfor %}
+            </div>
+            {% endif %}
+
+            <div class="account-manage-grid">
+                <!-- Left Column: Edit Details & Password -->
+                <div class="account-left-col">
+                    <section class="store-panel-card" aria-labelledby="edit-details-heading">
+                        <div class="panel-card-head">
+                            <div>
+                                <h2 id="edit-details-heading" class="panel-card-title">Personal Details</h2>
+                                <p class="panel-card-sub">Update your name, email address, and phone number.</p>
+                            </div>
+                            <span class="panel-icon-badge"><i class="bi bi-person-gear" aria-hidden="true"></i></span>
+                        </div>
+
+                        <form method="POST" action="{% url 'profile' %}" class="store-form-grid">
+                            {% csrf_token %}
+                            <input type="hidden" name="action" value="update_details">
+                            {% if next_url %}<input type="hidden" name="next" value="{{ next_url }}">{% endif %}
+
+                            {% if details_form.non_field_errors %}
+                            <div class="store-field-error">{{ details_form.non_field_errors|join:", " }}</div>
+                            {% endif %}
+
+                            <div class="store-field-group">
+                                <label for="{{ details_form.full_name.id_for_label }}" class="store-field-label">Full Name</label>
+                                <input type="text"
+                                    name="{{ details_form.full_name.html_name }}"
+                                    id="{{ details_form.full_name.id_for_label }}"
+                                    value="{{ details_form.full_name.value|default:'' }}"
+                                    class="store-input {% if details_form.full_name.errors %}is-invalid{% endif %}"
+                                    placeholder="Enter your full name"
+                                    required>
+                                {% if details_form.full_name.errors %}
+                                <span class="store-field-error">{{ details_form.full_name.errors|join:", " }}</span>
+                                {% endif %}
+                            </div>
+
+                            <div class="store-field-group">
+                                <label for="{{ details_form.email.id_for_label }}" class="store-field-label">Email Address</label>
+                                <input type="email"
+                                    name="{{ details_form.email.html_name }}"
+                                    id="{{ details_form.email.id_for_label }}"
+                                    value="{{ details_form.email.value|default:'' }}"
+                                    class="store-input {% if details_form.email.errors %}is-invalid{% endif %}"
+                                    placeholder="you@example.com"
+                                    required>
+                                {% if details_form.email.errors %}
+                                <span class="store-field-error">{{ details_form.email.errors|join:", " }}</span>
+                                {% endif %}
+                            </div>
+
+                            <div class="store-field-group">
+                                <label for="{{ details_form.phone.id_for_label }}" class="store-field-label">Phone Number</label>
+                                <input type="tel"
+                                    name="{{ details_form.phone.html_name }}"
+                                    id="{{ details_form.phone.id_for_label }}"
+                                    value="{{ details_form.phone.value|default:'' }}"
+                                    class="store-input {% if details_form.phone.errors %}is-invalid{% endif %}"
+                                    placeholder="+91 9876543210">
+                                {% if details_form.phone.errors %}
+                                <span class="store-field-error">{{ details_form.phone.errors|join:", " }}</span>
+                                {% endif %}
+                            </div>
+
+                            <div class="store-form-actions">
+                                <button type="submit" class="btn-primary-store">
+                                    <i class="bi bi-check2-circle" aria-hidden="true"></i>
+                                    <span>Save Profile Changes</span>
+                                </button>
+                            </div>
+                        </form>
+                    </section>
+
+                    <section class="store-panel-card" aria-labelledby="security-password-heading">
+                        <div class="panel-card-head">
+                            <div>
+                                <h2 id="security-password-heading" class="panel-card-title">Password &amp; Recovery</h2>
+                                <p class="panel-card-sub">Change your password directly or reset via email OTP.</p>
+                            </div>
+                            <span class="panel-icon-badge"><i class="bi bi-shield-lock" aria-hidden="true"></i></span>
+                        </div>
+
+                        <form method="POST" action="{% url 'profile' %}" class="store-form-grid">
+                            {% csrf_token %}
+                            <input type="hidden" name="action" value="update_password">
+
+                            {% if password_form.non_field_errors %}
+                            <div class="store-field-error">{{ password_form.non_field_errors|join:", " }}</div>
+                            {% endif %}
+
+                            <div class="store-field-group">
+                                <label for="{{ password_form.current_password.id_for_label }}" class="store-field-label">Current Password</label>
+                                <input type="password"
+                                    name="{{ password_form.current_password.html_name }}"
+                                    id="{{ password_form.current_password.id_for_label }}"
+                                    class="store-input {% if password_form.current_password.errors %}is-invalid{% endif %}"
+                                    placeholder="Enter current password"
+                                    required>
+                                {% if password_form.current_password.errors %}
+                                <span class="store-field-error">{{ password_form.current_password.errors|join:", " }}</span>
+                                {% endif %}
+                            </div>
+
+                            <div class="store-field-row-2">
+                                <div class="store-field-group">
+                                    <label for="{{ password_form.new_password.id_for_label }}" class="store-field-label">New Password</label>
+                                    <input type="password"
+                                        name="{{ password_form.new_password.html_name }}"
+                                        id="{{ password_form.new_password.id_for_label }}"
+                                        class="store-input {% if password_form.new_password.errors %}is-invalid{% endif %}"
+                                        placeholder="New password"
+                                        required>
+                                    {% if password_form.new_password.errors %}
+                                    <span class="store-field-error">{{ password_form.new_password.errors|join:", " }}</span>
+                                    {% endif %}
+                                </div>
+
+                                <div class="store-field-group">
+                                    <label for="{{ password_form.confirm_password.id_for_label }}" class="store-field-label">Confirm Password</label>
+                                    <input type="password"
+                                        name="{{ password_form.confirm_password.html_name }}"
+                                        id="{{ password_form.confirm_password.id_for_label }}"
+                                        class="store-input {% if password_form.confirm_password.errors %}is-invalid{% endif %}"
+                                        placeholder="Confirm new password"
+                                        required>
+                                    {% if password_form.confirm_password.errors %}
+                                    <span class="store-field-error">{{ password_form.confirm_password.errors|join:", " }}</span>
+                                    {% endif %}
+                                </div>
+                            </div>
+
+                            <div class="store-form-actions split-actions">
+                                <button type="submit" class="btn-secondary-store">
+                                    <i class="bi bi-key" aria-hidden="true"></i>
+                                    <span>Update Password</span>
+                                </button>
+                                <a href="{% url 'forgot_password' %}?email={{ request.user.email|urlencode }}" class="text-action-btn">
+                                    Forgot Password? Reset via OTP &rarr;
+                                </a>
+                            </div>
+                        </form>
+                    </section>
+
+                    <section class="store-panel-card account-danger-card" aria-labelledby="delete-account-heading">
+                        <div class="panel-card-head">
+                            <div>
+                                <h2 id="delete-account-heading" class="panel-card-title">Delete Account</h2>
+                                <p class="panel-card-sub">Permanently delete your account, saved addresses, and session data.</p>
+                            </div>
+                        </div>
+                        <form method="POST" action="{% url 'delete_account' %}"
+                            onsubmit="return confirm('Are you sure you want to permanently delete your account?');">
+                            {% csrf_token %}
+                            <button type="submit" class="btn-danger-store">
+                                <i class="bi bi-trash" aria-hidden="true"></i>
+                                <span>Delete My Account</span>
+                            </button>
+                        </form>
+                    </section>
+                </div>
+
+                <!-- Right Column: Saved Addresses + Add/Edit Address Form -->
+                <div class="account-right-col">
+                    <section class="store-panel-card" aria-labelledby="saved-addresses-heading">
+                        <div class="panel-card-head">
+                            <div>
+                                <h2 id="saved-addresses-heading" class="panel-card-title">Saved Delivery Addresses</h2>
+                                <p class="panel-card-sub">Select or manage saved addresses for faster Cash on Delivery checkout.</p>
+                            </div>
+                            <span class="panel-icon-badge"><i class="bi bi-geo-alt" aria-hidden="true"></i></span>
+                        </div>
+
+                        {% if addresses %}
+                        <div class="saved-address-grid">
+                            {% for addr in addresses %}
+                            <article class="saved-address-card {% if addr.is_default %}is-default{% endif %}">
+                                <div class="address-card-top">
+                                    <div class="address-card-badges">
+                                        <span class="address-label-pill">{{ addr.get_label_display }}</span>
+                                        {% if addr.is_default %}
+                                        <span class="address-default-pill">Default</span>
+                                        {% endif %}
+                                    </div>
+                                    <a href="{% url 'edit_address' addr.pk %}{% if next_url %}?next={{ next_url|urlencode }}{% endif %}" class="address-edit-link">
+                                        <i class="bi bi-pencil-square" aria-hidden="true"></i>
+                                        <span>Edit</span>
+                                    </a>
+                                </div>
+
+                                <h3 class="address-recipient-name">{{ addr.full_name }}</h3>
+                                <p class="address-recipient-phone">
+                                    <i class="bi bi-telephone" aria-hidden="true"></i>
+                                    <span>{{ addr.phone }}</span>
+                                </p>
+                                <p class="address-formatted-copy">{{ addr.formatted_address }}</p>
+
+                                <div class="address-card-footer">
+                                    {% if not addr.is_default %}
+                                    <form method="POST" action="{% url 'set_default_address' addr.pk %}">
+                                        {% csrf_token %}
+                                        {% if next_url %}<input type="hidden" name="next" value="{{ next_url }}">{% endif %}
+                                        <button type="submit" class="btn-address-action">Set Default</button>
+                                    </form>
+                                    {% else %}
+                                    <span class="address-primary-note"><i class="bi bi-check2" aria-hidden="true"></i> Primary Delivery Address</span>
+                                    {% endif %}
+
+                                    <form method="POST" action="{% url 'delete_address' addr.pk %}"
+                                        onsubmit="return confirm('Remove this saved address?');">
+                                        {% csrf_token %}
+                                        {% if next_url %}<input type="hidden" name="next" value="{{ next_url }}">{% endif %}
+                                        <button type="submit" class="btn-address-delete">
+                                            <i class="bi bi-trash" aria-hidden="true"></i>
+                                            <span>Delete</span>
+                                        </button>
+                                    </form>
+                                </div>
+                            </article>
+                            {% endfor %}
+                        </div>
+                        {% else %}
+                        <div class="home-empty-orders">
+                            <p>No saved delivery addresses yet. Add your first address below for one-click checkout.</p>
+                        </div>
+                        {% endif %}
+                    </section>
+
+                    <section class="store-panel-card" id="address-form-card" aria-labelledby="address-form-heading">
+                        <div class="panel-card-head">
+                            <div>
+                                <h2 id="address-form-heading" class="panel-card-title">
+                                    {% if editing_address %}Edit Address{% else %}Add a New Address{% endif %}
+                                </h2>
+                                <p class="panel-card-sub">
+                                    {% if editing_address %}Update delivery contact details and street address.{% else %}Save a Home, Work, or custom address to your account.{% endif %}
+                                </p>
+                            </div>
+                            {% if editing_address %}
+                            <a href="{% url 'profile' %}{% if next_url %}?next={{ next_url|urlencode }}{% endif %}" class="text-action-btn">Cancel Edit</a>
+                            {% endif %}
+                        </div>
+
+                        <form method="POST" action="{% url 'profile' %}" class="store-form-grid"
+                            data-pincode-group data-pincode-url="{% url 'pincode_lookup' %}">
+                            {% csrf_token %}
+                            <input type="hidden" name="action" value="save_address">
+                            {% if editing_address %}
+                            <input type="hidden" name="address_id" value="{{ editing_address.pk }}">
+                            {% endif %}
+                            {% if next_url %}<input type="hidden" name="next" value="{{ next_url }}">{% endif %}
+
+                            <div class="store-field-row-2">
+                                <div class="store-field-group">
+                                    <label for="{{ address_form.label.id_for_label }}" class="store-field-label">Address Label</label>
+                                    {{ address_form.label }}
+                                </div>
+                                <div class="store-field-group">
+                                    <label for="{{ address_form.full_name.id_for_label }}" class="store-field-label">Recipient Name</label>
+                                    <input type="text"
+                                        name="{{ address_form.full_name.html_name }}"
+                                        id="{{ address_form.full_name.id_for_label }}"
+                                        value="{{ address_form.full_name.value|default:'' }}"
+                                        class="store-input {% if address_form.full_name.errors %}is-invalid{% endif %}"
+                                        placeholder="Recipient full name"
+                                        required>
+                                    {% if address_form.full_name.errors %}
+                                    <span class="store-field-error">{{ address_form.full_name.errors|join:", " }}</span>
+                                    {% endif %}
+                                </div>
+                            </div>
+
+                            <div class="store-field-row-2">
+                                <div class="store-field-group">
+                                    <label for="{{ address_form.phone.id_for_label }}" class="store-field-label">Mobile Number</label>
+                                    <input type="tel"
+                                        name="{{ address_form.phone.html_name }}"
+                                        id="{{ address_form.phone.id_for_label }}"
+                                        value="{{ address_form.phone.value|default:'' }}"
+                                        class="store-input {% if address_form.phone.errors %}is-invalid{% endif %}"
+                                        placeholder="10-digit mobile number"
+                                        required>
+                                    {% if address_form.phone.errors %}
+                                    <span class="store-field-error">{{ address_form.phone.errors|join:", " }}</span>
+                                    {% endif %}
+                                </div>
+                                <div class="store-field-group">
+                                    <label for="{{ address_form.pincode.id_for_label }}" class="store-field-label">PIN / Postal Code</label>
+                                    <input type="text"
+                                        name="{{ address_form.pincode.html_name }}"
+                                        id="{{ address_form.pincode.id_for_label }}"
+                                        value="{{ address_form.pincode.value|default:'' }}"
+                                        class="store-input {% if address_form.pincode.errors %}is-invalid{% endif %}"
+                                        placeholder="6-digit PIN (e.g. 160055)"
+                                        maxlength="6"
+                                        inputmode="numeric"
+                                        data-pincode-input
+                                        required>
+                                    <span class="pincode-lookup-status" data-pincode-status aria-live="polite"></span>
+                                    {% if address_form.pincode.errors %}
+                                    <span class="store-field-error">{{ address_form.pincode.errors|join:", " }}</span>
+                                    {% endif %}
+                                </div>
+                            </div>
+
+                            <div class="store-field-group">
+                                <label for="{{ address_form.address_line1.id_for_label }}" class="store-field-label">Address Line 1</label>
+                                <input type="text"
+                                    name="{{ address_form.address_line1.html_name }}"
+                                    id="{{ address_form.address_line1.id_for_label }}"
+                                    value="{{ address_form.address_line1.value|default:'' }}"
+                                    class="store-input {% if address_form.address_line1.errors %}is-invalid{% endif %}"
+                                    placeholder="House / Flat no., Building, Street"
+                                    required>
+                                {% if address_form.address_line1.errors %}
+                                <span class="store-field-error">{{ address_form.address_line1.errors|join:", " }}</span>
+                                {% endif %}
+                            </div>
+
+                            <div class="store-field-group">
+                                <label for="{{ address_form.address_line2.id_for_label }}" class="store-field-label">Address Line 2 (Optional)</label>
+                                <input type="text"
+                                    name="{{ address_form.address_line2.html_name }}"
+                                    id="{{ address_form.address_line2.id_for_label }}"
+                                    value="{{ address_form.address_line2.value|default:'' }}"
+                                    class="store-input"
+                                    placeholder="Landmark, Sector, Area">
+                            </div>
+
+                            <div class="store-field-row-2">
+                                <div class="store-field-group">
+                                    <label for="{{ address_form.city.id_for_label }}" class="store-field-label">City</label>
+                                    <input type="text"
+                                        name="{{ address_form.city.html_name }}"
+                                        id="{{ address_form.city.id_for_label }}"
+                                        value="{{ address_form.city.value|default:'' }}"
+                                        class="store-input {% if address_form.city.errors %}is-invalid{% endif %}"
+                                        placeholder="City (auto-filled from PIN)"
+                                        data-city-input
+                                        required>
+                                    {% if address_form.city.errors %}
+                                    <span class="store-field-error">{{ address_form.city.errors|join:", " }}</span>
+                                    {% endif %}
+                                </div>
+
+                                <div class="store-field-group">
+                                    <label for="{{ address_form.state.id_for_label }}" class="store-field-label">State</label>
+                                    <input type="text"
+                                        name="{{ address_form.state.html_name }}"
+                                        id="{{ address_form.state.id_for_label }}"
+                                        value="{{ address_form.state.value|default:'' }}"
+                                        class="store-input {% if address_form.state.errors %}is-invalid{% endif %}"
+                                        placeholder="State (auto-filled from PIN)"
+                                        data-state-input
+                                        required>
+                                    {% if address_form.state.errors %}
+                                    <span class="store-field-error">{{ address_form.state.errors|join:", " }}</span>
+                                    {% endif %}
+                                </div>
+                            </div>
+
+                            <label class="store-checkbox-row">
+                                <input type="checkbox"
+                                    name="{{ address_form.is_default.html_name }}"
+                                    {% if address_form.is_default.value %}checked{% endif %}>
+                                <span>Set as my default delivery address</span>
+                            </label>
+
+                            <div class="store-form-actions">
+                                <button type="submit" class="btn-primary-store">
+                                    <i class="bi bi-geo-alt-fill" aria-hidden="true"></i>
+                                    <span>{% if editing_address %}Update Address{% else %}Save Address{% endif %}</span>
+                                </button>
+                            </div>
+                        </form>
+                    </section>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    {% include 'products/partials/store_footer.html' %}
+</div>
+{% endblock %}

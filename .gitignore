@@ -26,6 +26,13 @@ __pycache__/
 local_settings.py
 staticfiles/
 media/
+auth_project/logs/
+
+# ML datasets, downloads & large local model artifacts
+auth_project/products_app/image_classification/raw_dataset/
+auth_project/products_app/image_classification/dataset/
+auth_project/products_app/image_classification/models/
+auth_project/delivery_ml/delivery_model.pkl
 
 # IDE & OS files
 .vscode/

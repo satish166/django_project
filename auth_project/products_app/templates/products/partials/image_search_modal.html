@@ -1,0 +1,189 @@
+{% load static %}
+<!-- Visual Image Search Modal with Instant Local File Preview -->
+<div id="visual-search-modal" class="vs-modal" role="dialog" aria-modal="true"
+    aria-labelledby="vs-modal-heading">
+    <input type="checkbox" id="vs-dark-toggle" class="vs-dark-checkbox" hidden>
+    <a href="#" class="vs-modal-backdrop" aria-label="Close image search modal"></a>
+
+    <div class="vs-modal-dialog" id="vs-modal-dialog">
+        <!-- Modal Header -->
+        <div class="vs-modal-header">
+            <div class="vs-modal-title-wrap">
+                <h2 id="vs-modal-heading" class="vs-modal-title">Search by Image</h2>
+                <p class="vs-modal-subtitle">
+                    Upload a product image from your device to find visually similar items in Verve Store.
+                </p>
+            </div>
+
+            <div class="vs-modal-head-actions">
+                <label for="vs-dark-toggle" class="vs-icon-pill-btn vs-theme-label"
+                    title="Toggle dark mode" aria-label="Toggle dark mode">
+                    <i class="bi bi-moon-stars" aria-hidden="true"></i>
+                </label>
+                <a href="#" id="vs-modal-close-btn" class="vs-icon-pill-btn vs-close-btn"
+                    aria-label="Close image search modal" title="Close">
+                    <i class="bi bi-x-lg" aria-hidden="true"></i>
+                </a>
+            </div>
+        </div>
+
+        <form id="vs-upload-form" class="vs-modal-body" method="POST" action="{% url 'image-search' %}" enctype="multipart/form-data">
+            {% csrf_token %}
+            <div class="vs-modal-workbench">
+                <div class="vs-dropzone-col">
+                    <label for="vs-file-input" id="vs-dropzone" class="vs-dropzone">
+                        <span class="vs-dropzone-icon" aria-hidden="true">
+                            <i class="bi bi-cloud-arrow-up"></i>
+                        </span>
+
+                        <h3 class="vs-dropzone-heading">Upload an image to find similar products</h3>
+                        <p class="vs-dropzone-text">Drag &amp; drop or choose a product photo from your device</p>
+
+                        <input type="file" name="image" id="vs-file-input"
+                            class="vs-native-file-input"
+                            accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp" required>
+
+                        <div class="vs-format-row" aria-label="Supported formats">
+                            <span>Supports:</span>
+                            <span class="vs-format-tag">JPG</span>
+                            <span class="vs-format-tag">JPEG</span>
+                            <span class="vs-format-tag">PNG</span>
+                            <span class="vs-format-tag">WEBP</span>
+                        </div>
+                    </label>
+                </div>
+
+                <!-- Live Uploaded Image Preview & Submit Panel -->
+                <div id="vs-preview-card" class="vs-preview-card">
+                    <div class="vs-preview-top">
+                        <span class="vs-preview-label">
+                            <i class="bi bi-image" aria-hidden="true"></i>
+                            <span id="vs-preview-heading-text">Uploaded Image Preview</span>
+                        </span>
+                        <span id="vs-preview-status-badge" class="vs-preview-badge">No Image Yet</span>
+                    </div>
+
+                    <div id="vs-preview-stage" class="vs-preview-stage">
+                        <div id="vs-preview-placeholder" class="vs-preview-empty">
+                            <i class="bi bi-card-image" aria-hidden="true"></i>
+                            <span>Select an image on the left to preview it here</span>
+                        </div>
+                        <img id="vs-preview-img" class="vs-preview-img" src="" alt="Uploaded image preview" hidden>
+                    </div>
+
+                    <div class="vs-preview-info-row">
+                        <div class="vs-file-details">
+                            <span id="vs-file-name" class="vs-file-name">Waiting for image...</span>
+                            <span id="vs-file-meta" class="vs-file-meta">JPG, PNG or WEBP photo</span>
+                        </div>
+                        <div class="vs-preview-btn-row">
+                            <label for="vs-file-input" class="vs-control-btn">
+                                <i class="bi bi-arrow-repeat" aria-hidden="true"></i>
+                                <span>Change</span>
+                            </label>
+                            <button type="reset" id="vs-clear-btn" class="vs-control-btn is-danger">
+                                <i class="bi bi-trash3" aria-hidden="true"></i>
+                                <span>Clear</span>
+                            </button>
+                        </div>
+                    </div>
+
+                    <button type="submit" id="vs-search-btn" class="vs-search-image-cta">
+                        <i class="bi bi-search" aria-hidden="true"></i>
+                        <span>Search Similar Products</span>
+                    </button>
+                </div>
+            </div>
+        </form>
+    </div>
+</div>
+<script>
+(() => {
+    const fileInput = document.getElementById('vs-file-input');
+    const dropzone = document.getElementById('vs-dropzone');
+    const form = document.getElementById('vs-upload-form');
+    const previewImg = document.getElementById('vs-preview-img');
+    const placeholder = document.getElementById('vs-preview-placeholder');
+    const fileNameEl = document.getElementById('vs-file-name');
+    const fileMetaEl = document.getElementById('vs-file-meta');
+    const statusBadge = document.getElementById('vs-preview-status-badge');
+    if (!fileInput || !form || !previewImg) return;
+
+    let activeObjectUrl = null;
+
+    function resetPreview() {
+        if (activeObjectUrl) {
+            URL.revokeObjectURL(activeObjectUrl);
+            activeObjectUrl = null;
+        }
+        previewImg.removeAttribute('src');
+        previewImg.hidden = true;
+        if (placeholder) placeholder.hidden = false;
+        if (fileNameEl) fileNameEl.textContent = 'Waiting for image...';
+        if (fileMetaEl) fileMetaEl.textContent = 'JPG, PNG or WEBP photo';
+        if (statusBadge) {
+            statusBadge.textContent = 'No Image Yet';
+            statusBadge.classList.remove('is-ready');
+        }
+    }
+
+    function showPreview(file) {
+        if (!file) {
+            resetPreview();
+            return;
+        }
+        if (activeObjectUrl) {
+            URL.revokeObjectURL(activeObjectUrl);
+        }
+        activeObjectUrl = URL.createObjectURL(file);
+        previewImg.src = activeObjectUrl;
+        previewImg.hidden = false;
+        if (placeholder) placeholder.hidden = true;
+        if (fileNameEl) fileNameEl.textContent = file.name || 'Selected image';
+        if (fileMetaEl) {
+            const sizeKb = Math.max(1, Math.round(file.size / 1024));
+            const sizeLabel = sizeKb >= 1024 ? (sizeKb / 1024).toFixed(1) + ' MB' : sizeKb + ' KB';
+            fileMetaEl.textContent = (file.type || 'Image').replace('image/', '').toUpperCase() + ' · ' + sizeLabel;
+        }
+        if (statusBadge) {
+            statusBadge.textContent = 'Ready to Search';
+            statusBadge.classList.add('is-ready');
+        }
+    }
+
+    fileInput.addEventListener('change', () => {
+        showPreview(fileInput.files && fileInput.files[0]);
+    });
+
+    form.addEventListener('reset', () => {
+        setTimeout(resetPreview, 0);
+    });
+
+    if (dropzone) {
+        ['dragenter', 'dragover'].forEach((evt) => {
+            dropzone.addEventListener(evt, (e) => {
+                e.preventDefault();
+                dropzone.classList.add('is-dragover');
+            });
+        });
+        ['dragleave', 'drop'].forEach((evt) => {
+            dropzone.addEventListener(evt, (e) => {
+                e.preventDefault();
+                dropzone.classList.remove('is-dragover');
+            });
+        });
+        dropzone.addEventListener('drop', (e) => {
+            const files = e.dataTransfer && e.dataTransfer.files;
+            if (!files || !files.length) return;
+            try {
+                const dt = new DataTransfer();
+                dt.items.add(files[0]);
+                fileInput.files = dt.files;
+            } catch (err) {
+                // Fallback if browser disallows programmatic FileList assignment
+            }
+            showPreview(files[0]);
+        });
+    }
+})();
+</script>
