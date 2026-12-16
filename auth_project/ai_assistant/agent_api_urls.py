@@ -5,6 +5,7 @@ from . import agent_api_views as views
 
 urlpatterns = [
     path('token/', views.agent_token_view, name='agent-token'),
+    path('history/', views.agent_history_view, name='agent-history'),
     path('me/', views.AgentMeAPI.as_view(), name='agent-me'),
     path('cart/', views.AgentCartAPI.as_view(), name='agent-cart'),
     path('cart/items/', views.AgentCartItemsAPI.as_view(), name='agent-cart-items'),

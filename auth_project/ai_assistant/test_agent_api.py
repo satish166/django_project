@@ -628,3 +628,58 @@ class AgentAPITests(TestCase):
 
         # Audit logs recorded
         self.assertGreaterEqual(AgentAuditLog.objects.count(), 6)
+
+    # --- 6. Persistent Chat History ---
+
+    def test_persistent_history_isolation_and_products(self):
+        url = reverse('agent-history')
+        self.assertEqual(self.client.get(url).status_code, 401)
+
+        csrf_client = Client(enforce_csrf_checks=True)
+        csrf_client.force_login(self.user_a)
+        self.assertEqual(
+            csrf_client.post(url, data=json.dumps({'role': 'user', 'content': 'hi'}), content_type='application/json').status_code,
+            403,
+        )
+
+        self.client.force_login(self.user_a)
+        self.assertEqual(self.client.get(url).json()['messages'], [])
+
+        r1 = self.client.post(
+            url,
+            data=json.dumps({'role': 'user', 'content': 'show headphones', 'session_id': 'vv_sid_1'}),
+            content_type='application/json',
+        )
+        self.assertEqual(r1.status_code, 201)
+
+        r2 = self.client.post(
+            url,
+            data=json.dumps({
+                'role': 'assistant',
+                'content': 'Here is Wireless Headphones.',
+                'session_id': 'vv_sid_1',
+                'nav_path': '/products/3/',
+                'products': [{'id': 3, 'name': 'Wireless Headphones', 'price': '1999.00', 'stock': 5, 'image': 'https://example.com/hp.jpg'}],
+            }),
+            content_type='application/json',
+        )
+        self.assertEqual(r2.status_code, 201)
+
+        hist_a = self.client.get(url).json()
+        self.assertEqual(hist_a['session_id'], 'vv_sid_1')
+        self.assertEqual(len(hist_a['messages']), 2)
+        self.assertEqual(hist_a['messages'][1]['products'][0]['image'], 'https://example.com/hp.jpg')
+        self.assertEqual(hist_a['messages'][1]['nav_path'], '/products/3/')
+
+        # User B MUST NOT see User A's history
+        self.client.force_login(self.user_b)
+        self.assertEqual(self.client.get(url).json()['messages'], [])
+
+        # User B deleting cannot delete User A's history
+        self.client.delete(url)
+        self.client.force_login(self.user_a)
+        self.assertEqual(len(self.client.get(url).json()['messages']), 2)
+
+        # User A clears own history
+        self.assertEqual(self.client.delete(url).status_code, 200)
+        self.assertEqual(self.client.get(url).json()['messages'], [])

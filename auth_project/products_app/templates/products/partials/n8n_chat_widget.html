@@ -65,8 +65,8 @@
     position: fixed;
     right: 22px;
     bottom: 84px;
-    width: min(392px, calc(100vw - 24px));
-    height: min(580px, calc(100vh - 110px));
+    width: min(400px, calc(100vw - 24px));
+    height: min(600px, calc(100vh - 110px));
     display: flex;
     flex-direction: column;
     background: #ffffff;
@@ -232,8 +232,8 @@
   .vv-msg {
     display: flex;
     flex-direction: column;
-    max-width: 86%;
-    gap: 5px;
+    max-width: 90%;
+    gap: 6px;
   }
 
   .vv-msg.is-user {
@@ -281,6 +281,106 @@
     font-weight: 600;
     text-decoration: underline;
     text-underline-offset: 2px;
+  }
+
+  .vv-inline-img {
+    display: block;
+    max-width: 100%;
+    max-height: 180px;
+    object-fit: cover;
+    border-radius: 12px;
+    margin: 6px 0;
+    border: 1px solid #e2e8f0;
+  }
+
+  .vv-products {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+    width: 100%;
+    min-width: 240px;
+  }
+
+  .vv-product-card {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 10px;
+    border-radius: 14px;
+    border: 1px solid #e2e8f0;
+    background: #ffffff;
+    text-decoration: none;
+    color: inherit;
+    box-shadow: 0 2px 6px rgba(15, 23, 42, 0.04);
+    transition: border-color 0.14s ease, transform 0.14s ease, box-shadow 0.14s ease;
+  }
+
+  .vv-product-card:hover {
+    border-color: #c7d2fe;
+    transform: translateY(-1px);
+    box-shadow: 0 6px 14px rgba(79, 70, 229, 0.1);
+  }
+
+  .vv-product-thumb {
+    width: 52px;
+    height: 52px;
+    border-radius: 10px;
+    object-fit: cover;
+    flex-shrink: 0;
+    background: #f1f5f9;
+    border: 1px solid #e2e8f0;
+  }
+
+  .vv-product-thumb.is-placeholder {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    color: #94a3b8;
+    font-size: 1.25rem;
+  }
+
+  .vv-product-info {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    flex: 1;
+    gap: 2px;
+  }
+
+  .vv-product-name {
+    font-size: 0.82rem;
+    font-weight: 700;
+    color: #0f172a;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .vv-product-meta {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 0.75rem;
+  }
+
+  .vv-product-price {
+    font-weight: 800;
+    color: #0f172a;
+  }
+
+  .vv-product-stock {
+    font-weight: 600;
+    color: #047857;
+  }
+
+  .vv-product-stock.is-out {
+    color: #e11d48;
+  }
+
+  .vv-product-arrow {
+    color: #94a3b8;
+    font-size: 0.85rem;
+    flex-shrink: 0;
   }
 
   .vv-nav-pill {
@@ -421,8 +521,8 @@
         </div>
       </div>
       <div class="vv-head-actions">
-        <button type="button" id="vv-clear" class="vv-icon-btn" title="New chat" aria-label="Start new chat">
-          <i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i>
+        <button type="button" id="vv-clear" class="vv-icon-btn" title="Clear chat history" aria-label="Clear chat history">
+          <i class="bi bi-trash3" aria-hidden="true"></i>
         </button>
         <button type="button" id="vv-close" class="vv-icon-btn" title="Close" aria-label="Close assistant">
           <i class="bi bi-x-lg" aria-hidden="true"></i>
@@ -433,7 +533,7 @@
     <div id="vv-body" class="vv-body" role="log" aria-live="polite">
       <div id="vv-welcome" class="vv-welcome">
         <p class="vv-welcome-hi">Hi {{ request.user.display_name }}! 👋</p>
-        <p class="vv-welcome-sub">Products search, live stock check, cart manage, COD orders, order tracking — ya sidha koi page open karwao.</p>
+        <p class="vv-welcome-sub">Products search with images, live stock check, cart manage, COD orders, order tracking — ya sidha koi page open karwao.</p>
         <div class="vv-chips">
           {% if request.user.is_staff %}
           <button type="button" class="vv-chip js-vv-chip" data-prompt="Show low stock items">Low stock report</button>
@@ -441,7 +541,7 @@
           <button type="button" class="vv-chip js-vv-chip" data-prompt="Show COD risk report">COD risk report</button>
           <button type="button" class="vv-chip js-vv-chip" data-prompt="admin orders panel kholo">Open admin</button>
           {% else %}
-          <button type="button" class="vv-chip js-vv-chip" data-prompt="Keyboards under 4000 dikhao">Keyboards under ₹4000</button>
+          <button type="button" class="vv-chip js-vv-chip" data-prompt="Show all products with prices">Browse products</button>
           <button type="button" class="vv-chip js-vv-chip" data-prompt="What is in my cart?">My cart</button>
           <button type="button" class="vv-chip js-vv-chip" data-prompt="Show my recent orders">My orders</button>
           <button type="button" class="vv-chip js-vv-chip" data-prompt="checkout page kholo">Open checkout</button>
@@ -468,12 +568,14 @@
   if (!root) return;
 
   const WEBHOOK = 'https://satish16.app.n8n.cloud/webhook/5c1b56b5-2745-4332-9b4b-8a30fde3e149/chat';
+  const HISTORY_URL = '/api/agent/history/';
+  const PRODUCTS_URL = '/api/products/';
   const USER_ID = root.dataset.userId || 'user';
   const SESS_KEY = `vv_chat_sid_${USER_ID}`;
-  const HIST_KEY = `vv_chat_hist_${USER_ID}`;
   const OPEN_KEY = `vv_chat_open_${USER_ID}`;
   const TOKEN_KEY = `vv_chat_tok_${USER_ID}`;
   const NAV_TAG_RE = /\[\[NAV:([^\]]+)\]\]/gi;
+  const PROD_TAG_RE = /\[\[PRODUCT:(\d+)\]\]/gi;
   const SAFE_NAV_RE = /^\/(?:$|shop\/?(?:\?[^\s<>"']*)?$|products\/(?:\d+\/)?$|cart\/?$|checkout\/?$|orders\/(?:\d+\/)?(?:\?status=[a-z]+)?$|wishlist\/?$|auth\/(?:profile|dashboard)\/?$|admin\/?(?:[a-z0-9_/-]*)?$)/i;
 
   const fab = document.getElementById('vv-fab');
@@ -487,6 +589,9 @@
   const clearBtn = document.getElementById('vv-clear');
 
   let isBusy = false;
+  let historyLoaded = false;
+  let catalogCache = null;
+  let activeSessionId = sessionStorage.getItem(SESS_KEY) || '';
 
   const getCsrf = () => {
     const m = document.cookie.match(/(?:^|;\s*)csrftoken=([^;]+)/);
@@ -494,27 +599,11 @@
   };
 
   const getSessionId = () => {
-    let sid = sessionStorage.getItem(SESS_KEY);
-    if (!sid) {
-      sid = `vv_${USER_ID}_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`;
-      sessionStorage.setItem(SESS_KEY, sid);
+    if (!activeSessionId) {
+      activeSessionId = `vv_${USER_ID}_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`;
+      sessionStorage.setItem(SESS_KEY, activeSessionId);
     }
-    return sid;
-  };
-
-  const loadHistory = () => {
-    try {
-      const raw = JSON.parse(sessionStorage.getItem(HIST_KEY) || '[]');
-      return Array.isArray(raw) ? raw.slice(-30) : [];
-    } catch {
-      return [];
-    }
-  };
-
-  const saveHistory = (items) => {
-    try {
-      sessionStorage.setItem(HIST_KEY, JSON.stringify(items.slice(-30)));
-    } catch {}
+    return activeSessionId;
   };
 
   const escapeHtml = (str) =>
@@ -527,6 +616,8 @@
 
   const formatSafeMarkdown = (text) => {
     let safe = escapeHtml(text);
+    // Safe markdown images ![alt](https://...)
+    safe = safe.replace(/!\[([^\]]*)\]\((https:\/\/[^\s)]+)\)/g, '<img class="vv-inline-img" src="$2" alt="$1" loading="lazy">');
     // Bold **text**
     safe = safe.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
     // Inline code `text`
@@ -537,7 +628,6 @@
       const ext = url.startsWith('https://') ? ' target="_blank" rel="noopener noreferrer"' : '';
       return `<a href="${url}"${ext}>${label}</a>`;
     });
-    // Newlines
     safe = safe.replace(/\n/g, '<br>');
     return safe;
   };
@@ -563,35 +653,158 @@
     return 'Page';
   };
 
-  const extractNav = (text) => {
+  const loadCatalog = async () => {
+    if (Array.isArray(catalogCache)) return catalogCache;
+    try {
+      const r = await fetch(PRODUCTS_URL, { credentials: 'same-origin' });
+      if (!r.ok) return [];
+      const data = await r.json();
+      catalogCache = Array.isArray(data) ? data : [];
+      return catalogCache;
+    } catch {
+      return [];
+    }
+  };
+
+  const normalizeProduct = (p) => ({
+    id: p.id,
+    name: p.name || 'Product',
+    price: p.price || '',
+    stock: Number(p.stock || 0),
+    image: (p.image && (p.image.startsWith('https://') || p.image.startsWith('/'))) ? p.image : '',
+    url: `/products/${p.id}/`,
+  });
+
+  const parseMarkersAndMatchProducts = async (rawText) => {
     let navPath = null;
-    const clean = String(text || '').replace(NAV_TAG_RE, (_, raw) => {
+    const explicitIds = new Set();
+    let clean = String(rawText || '').replace(NAV_TAG_RE, (_, raw) => {
       const cand = (raw || '').trim();
       if (isSafeNav(cand)) navPath = cand;
       return '';
+    });
+    clean = clean.replace(PROD_TAG_RE, (_, idStr) => {
+      explicitIds.add(Number(idStr));
+      return '';
     }).trim();
-    return { clean, navPath };
+
+    const catalog = await loadCatalog();
+    const matched = [];
+    const seen = new Set();
+
+    // First priority: explicit [[PRODUCT:<id>]] tags
+    for (const pid of explicitIds) {
+      const prod = catalog.find((p) => Number(p.id) === pid);
+      if (prod && !seen.has(prod.id)) {
+        seen.add(prod.id);
+        matched.push(normalizeProduct(prod));
+      }
+    }
+
+    // Automatic fallback: match mentioned product names in bot reply (shows real photos even without tags!)
+    if (matched.length === 0 && catalog.length) {
+      const lowered = clean.toLowerCase();
+      for (const prod of catalog) {
+        if (!prod.name) continue;
+        const nameLower = prod.name.toLowerCase();
+        if (lowered.includes(nameLower) && !seen.has(prod.id)) {
+          seen.add(prod.id);
+          matched.push(normalizeProduct(prod));
+        }
+      }
+    }
+
+    return { clean, navPath, products: matched.slice(0, 4) };
+  };
+
+  const makePlaceholderThumb = () => {
+    const ph = document.createElement('span');
+    ph.className = 'vv-product-thumb is-placeholder';
+    ph.innerHTML = '<i class="bi bi-box-seam" aria-hidden="true"></i>';
+    return ph;
+  };
+
+  const renderProductCards = (products, container) => {
+    if (!Array.isArray(products) || !products.length) return;
+    const list = document.createElement('div');
+    list.className = 'vv-products';
+
+    products.slice(0, 4).forEach((p) => {
+      const card = document.createElement('a');
+      card.className = 'vv-product-card';
+      card.href = p.url || `/products/${p.id}/`;
+
+      if (p.image) {
+        const img = document.createElement('img');
+        img.src = p.image;
+        img.alt = p.name || 'Product';
+        img.loading = 'lazy';
+        img.className = 'vv-product-thumb';
+        img.addEventListener('error', () => {
+          img.replaceWith(makePlaceholderThumb());
+        });
+        card.appendChild(img);
+      } else {
+        card.appendChild(makePlaceholderThumb());
+      }
+
+      const info = document.createElement('div');
+      info.className = 'vv-product-info';
+
+      const nameEl = document.createElement('span');
+      nameEl.className = 'vv-product-name';
+      nameEl.textContent = p.name || 'Product';
+      info.appendChild(nameEl);
+
+      const meta = document.createElement('span');
+      meta.className = 'vv-product-meta';
+      const priceEl = document.createElement('span');
+      priceEl.className = 'vv-product-price';
+      priceEl.textContent = `₹${p.price}`;
+      meta.appendChild(priceEl);
+
+      const stockEl = document.createElement('span');
+      stockEl.className = `vv-product-stock${p.stock > 0 ? '' : ' is-out'}`;
+      stockEl.textContent = p.stock > 0 ? `${p.stock} in stock` : 'Out of stock';
+      meta.appendChild(stockEl);
+
+      info.appendChild(meta);
+      card.appendChild(info);
+
+      const arrow = document.createElement('i');
+      arrow.className = 'bi bi-chevron-right vv-product-arrow';
+      arrow.setAttribute('aria-hidden', 'true');
+      card.appendChild(arrow);
+
+      list.appendChild(card);
+    });
+    container.appendChild(list);
   };
 
   const scrollBottom = () => {
     body.scrollTop = body.scrollHeight;
   };
 
-  const appendBubble = (role, text, navPath = null, isError = false) => {
+  const appendBubble = (role, text, navPath = null, products = [], isError = false) => {
     if (welcome) welcome.hidden = true;
+    const isUser = role === 'user';
     const row = document.createElement('div');
-    row.className = `vv-msg ${role === 'user' ? 'is-user' : 'is-bot'}${isError ? ' is-error' : ''}`;
+    row.className = `vv-msg ${isUser ? 'is-user' : 'is-bot'}${isError ? ' is-error' : ''}`;
 
     const bubble = document.createElement('div');
     bubble.className = 'vv-bubble';
-    if (role === 'user') {
+    if (isUser) {
       bubble.textContent = text;
     } else {
       bubble.innerHTML = formatSafeMarkdown(text);
     }
     row.appendChild(bubble);
 
-    if (navPath && isSafeNav(navPath)) {
+    if (!isUser && Array.isArray(products) && products.length) {
+      renderProductCards(products, row);
+    }
+
+    if (!isUser && navPath && isSafeNav(navPath)) {
       const pill = document.createElement('a');
       pill.href = navPath;
       pill.className = 'vv-nav-pill';
@@ -617,8 +830,44 @@
     return row;
   };
 
-  let history = loadHistory();
-  history.forEach((m) => appendBubble(m.role, m.text, m.navPath || null, !!m.isError));
+  const saveMessageToDb = async (payload) => {
+    try {
+      await fetch(HISTORY_URL, {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-CSRFToken': getCsrf(),
+        },
+        body: JSON.stringify({ ...payload, session_id: getSessionId() }),
+      });
+    } catch {}
+  };
+
+  const loadPersistedHistory = async () => {
+    if (historyLoaded) return;
+    historyLoaded = true;
+    try {
+      const r = await fetch(HISTORY_URL, { credentials: 'same-origin' });
+      if (!r.ok) return;
+      const data = await r.json();
+      if (data.session_id) {
+        activeSessionId = data.session_id;
+        sessionStorage.setItem(SESS_KEY, activeSessionId);
+      }
+      if (Array.isArray(data.messages) && data.messages.length) {
+        data.messages.forEach((m) => {
+          appendBubble(
+            m.role,
+            m.content,
+            m.nav_path || null,
+            Array.isArray(m.products) ? m.products : [],
+            !!m.is_error
+          );
+        });
+      }
+    } catch {}
+  };
 
   const getToken = async () => {
     try {
@@ -652,6 +901,8 @@
     fab.setAttribute('aria-expanded', open ? 'true' : 'false');
     sessionStorage.setItem(OPEN_KEY, open ? '1' : '0');
     if (open) {
+      loadPersistedHistory();
+      loadCatalog();
       getToken();
       setTimeout(() => input && input.focus(), 50);
     }
@@ -665,9 +916,9 @@
     sendBtn.disabled = true;
     input.value = '';
 
+    await loadPersistedHistory();
     appendBubble('user', cleanText);
-    history.push({ role: 'user', text: cleanText });
-    saveHistory(history);
+    saveMessageToDb({ role: 'user', content: cleanText });
 
     const typingRow = appendTyping();
 
@@ -676,7 +927,7 @@
       if (!token) {
         typingRow.remove();
         const errText = 'Session expired. Please reload the page to sign in again.';
-        appendBubble('bot', errText, null, true);
+        appendBubble('bot', errText, null, [], true);
         return;
       }
 
@@ -696,19 +947,22 @@
 
       if (!res.ok) {
         const msg = 'Assistant abhi respond nahi kar pa raha. Please thodi der baad try karo.';
-        appendBubble('bot', msg, null, true);
-        history.push({ role: 'bot', text: msg, isError: true });
-        saveHistory(history);
+        appendBubble('bot', msg, null, [], true);
+        await saveMessageToDb({ role: 'assistant', content: msg, is_error: true });
         return;
       }
 
       const rawReply = data.output || data.text || data.message || 'Done!';
-      const { clean, navPath } = extractNav(rawReply);
+      const { clean, navPath, products } = await parseMarkersAndMatchProducts(rawReply);
       const display = clean || (navPath ? `${navLabel(navPath)} page open kar raha hoon...` : 'Done!');
 
-      appendBubble('bot', display, navPath, false);
-      history.push({ role: 'bot', text: display, navPath: navPath || null });
-      saveHistory(history);
+      appendBubble('bot', display, navPath, products, false);
+      await saveMessageToDb({
+        role: 'assistant',
+        content: display,
+        products,
+        nav_path: navPath,
+      });
 
       if (navPath) {
         const current = window.location.pathname + window.location.search;
@@ -720,7 +974,7 @@
     } catch {
       typingRow.remove();
       const errText = 'Connection error. Please try again.';
-      appendBubble('bot', errText, null, true);
+      appendBubble('bot', errText, null, [], true);
     } finally {
       isBusy = false;
       sendBtn.disabled = false;
@@ -730,10 +984,16 @@
 
   fab.addEventListener('click', () => setOpen(panel.hidden));
   closeBtn.addEventListener('click', () => setOpen(false));
-  clearBtn.addEventListener('click', () => {
+  clearBtn.addEventListener('click', async () => {
     if (isBusy) return;
-    history = [];
-    sessionStorage.removeItem(HIST_KEY);
+    try {
+      await fetch(HISTORY_URL, {
+        method: 'DELETE',
+        credentials: 'same-origin',
+        headers: { 'X-CSRFToken': getCsrf() },
+      });
+    } catch {}
+    activeSessionId = '';
     sessionStorage.removeItem(SESS_KEY);
     body.querySelectorAll('.vv-msg').forEach((el) => el.remove());
     if (welcome) welcome.hidden = false;

@@ -41,7 +41,7 @@ from .agent_auth import (
     issue_agent_jwt,
     user_role,
 )
-from .models import AgentIdempotencyKey
+from .models import AgentIdempotencyKey, ChatMessage, Conversation
 
 TOKEN_RATE_LIMIT_REQUESTS = 10
 TOKEN_RATE_LIMIT_WINDOW_SECONDS = 60
@@ -271,6 +271,123 @@ def agent_token_view(request):
             'role': user_role(request.user),
         },
     })
+
+
+def agent_history_view(request):
+    """Persistent DB chat history scoped strictly to the session-authenticated user."""
+    if not request.user.is_authenticated or not request.user.is_active:
+        return JsonResponse(
+            {'ok': False, 'error': {'code': 'unauthorized', 'message': 'Please sign in first.'}},
+            status=401,
+        )
+
+    if request.method == 'GET':
+        conv = Conversation.objects.filter(user=request.user).first()
+        if conv is None:
+            return JsonResponse({'ok': True, 'session_id': '', 'messages': []})
+        msgs = list(conv.messages.all().order_by('-created_at', '-id')[:40])
+        msgs.reverse()
+        serialized = []
+        for m in msgs:
+            meta = m.pending_action_json if isinstance(m.pending_action_json, dict) else {}
+            serialized.append({
+                'id': m.id,
+                'role': m.role,
+                'content': m.content,
+                'products': m.products_json if isinstance(m.products_json, list) else [],
+                'nav_path': meta.get('nav_path') or None,
+                'is_error': bool(meta.get('is_error', False)),
+                'created_at': m.created_at.isoformat(),
+            })
+        return JsonResponse({'ok': True, 'session_id': conv.session_key or '', 'messages': serialized})
+
+    if request.method == 'DELETE':
+        Conversation.objects.filter(user=request.user).delete()
+        return JsonResponse({'ok': True, 'messages': []})
+
+    if request.method == 'POST':
+        try:
+            payload = json.loads(request.body.decode('utf-8') or '{}')
+        except (UnicodeDecodeError, json.JSONDecodeError):
+            return JsonResponse(
+                {'ok': False, 'error': {'code': 'invalid_json', 'message': 'Invalid JSON body.'}},
+                status=400,
+            )
+        if not isinstance(payload, dict):
+            return JsonResponse(
+                {'ok': False, 'error': {'code': 'invalid_json', 'message': 'Expected JSON object.'}},
+                status=400,
+            )
+
+        role = (payload.get('role') or '').strip().lower()
+        if role not in {ChatMessage.ROLE_USER, ChatMessage.ROLE_ASSISTANT}:
+            return JsonResponse(
+                {'ok': False, 'error': {'code': 'invalid_role', 'message': 'role must be user or assistant.'}},
+                status=400,
+            )
+        content = str(payload.get('content') or '').strip()[:4000]
+        if not content:
+            return JsonResponse(
+                {'ok': False, 'error': {'code': 'empty_content', 'message': 'content cannot be empty.'}},
+                status=400,
+            )
+
+        raw_products = payload.get('products') or []
+        safe_products = []
+        if isinstance(raw_products, list):
+            for p in raw_products[:6]:
+                if not isinstance(p, dict) or 'id' not in p:
+                    continue
+                img = str(p.get('image') or '').strip()
+                if img and not img.startswith(('https://', '/')):
+                    img = ''
+                safe_products.append({
+                    'id': p.get('id'),
+                    'name': str(p.get('name') or '')[:120],
+                    'price': str(p.get('price') or '')[:20],
+                    'stock': int(p.get('stock') or 0) if str(p.get('stock', '')).isdigit() else 0,
+                    'image': img[:500],
+                    'url': f"/products/{int(p['id'])}/" if str(p['id']).isdigit() else '/shop/',
+                })
+
+        nav_path = payload.get('nav_path')
+        meta = {}
+        if isinstance(nav_path, str) and nav_path.startswith('/') and not nav_path.startswith('//'):
+            meta['nav_path'] = nav_path[:200]
+        if payload.get('is_error') is True:
+            meta['is_error'] = True
+
+        session_id = str(payload.get('session_id') or '').strip()[:64]
+        conv = Conversation.objects.filter(user=request.user).first()
+        if conv is None:
+            conv = Conversation.objects.create(
+                user=request.user,
+                session_key=session_id,
+                title=content[:80] if role == ChatMessage.ROLE_USER else 'Shopping Chat',
+            )
+        else:
+            update_fields = ['updated_at']
+            if session_id and conv.session_key != session_id:
+                conv.session_key = session_id
+                update_fields.append('session_key')
+            if conv.title in {'Shopping Chat', ''} and role == ChatMessage.ROLE_USER:
+                conv.title = content[:80]
+                update_fields.append('title')
+            conv.save(update_fields=update_fields)
+
+        msg = ChatMessage.objects.create(
+            conversation=conv,
+            role=role,
+            content=content,
+            products_json=safe_products,
+            pending_action_json=meta or None,
+        )
+        return JsonResponse({'ok': True, 'id': msg.id}, status=201)
+
+    return JsonResponse(
+        {'ok': False, 'error': {'code': 'method_not_allowed', 'message': 'Method not allowed.'}},
+        status=405,
+    )
 
 
 class AgentMeAPI(AgentAPIView):
