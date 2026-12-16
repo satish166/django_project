@@ -1,9 +1,183 @@
 {% if request.user.is_authenticated %}
 <link href="https://cdn.jsdelivr.net/npm/@n8n/chat/dist/style.css" rel="stylesheet" />
+<style>
+  :root {
+    --chat--font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    --chat--color-primary: #4f46e5;
+    --chat--color-primary-shade-50: #4338ca;
+    --chat--color-primary-shade-100: #3730a3;
+    --chat--color-secondary: #0f172a;
+    --chat--color-secondary-shade-50: #1e293b;
+    --chat--color-white: #ffffff;
+    --chat--color-light: #f8fafc;
+    --chat--color-light-shade-50: #f1f5f9;
+    --chat--color-light-shade-100: #e2e8f0;
+    --chat--color-medium: #cbd5e1;
+    --chat--color-dark: #0f172a;
+    --chat--color-disabled: #94a3b8;
+    --chat--color-typing: #64748b;
+
+    --chat--spacing: 1rem;
+    --chat--border-radius: 14px;
+    --chat--transition-duration: 0.18s;
+
+    --chat--window--width: 400px;
+    --chat--window--height: min(600px, calc(100vh - 110px));
+    --chat--window--bottom: 84px;
+    --chat--window--right: 22px;
+    --chat--window--z-index: 1090;
+    --chat--window--border: 1px solid rgba(15, 23, 42, 0.08);
+    --chat--window--border-radius: 20px;
+
+    --chat--header-height: auto;
+    --chat--header--padding: 16px 18px;
+    --chat--header--background: linear-gradient(135deg, #0f172a 0%, #1e1b4b 58%, #312e81 100%);
+    --chat--header--color: #ffffff;
+    --chat--heading--font-size: 1.05rem;
+    --chat--subtitle--font-size: 0.78rem;
+    --chat--subtitle--line-height: 1.35;
+
+    --chat--body--background: #f8fafc;
+    --chat--footer--background: #ffffff;
+    --chat--footer--color: #0f172a;
+
+    --chat--textarea--height: 46px;
+    --chat--message--font-size: 0.9rem;
+    --chat--message--padding: 11px 14px;
+    --chat--message--border-radius: 16px;
+    --chat--message-line-height: 1.5;
+    --chat--message--bot--background: #ffffff;
+    --chat--message--bot--color: #0f172a;
+    --chat--message--bot--border: 1px solid #e2e8f0;
+    --chat--message--user--background: linear-gradient(135deg, #4f46e5 0%, #3730a3 100%);
+    --chat--message--user--color: #ffffff;
+    --chat--message--user--border: none;
+    --chat--message--pre--background: rgba(15, 23, 42, 0.06);
+
+    --chat--toggle--background: linear-gradient(135deg, #0f172a 0%, #4f46e5 100%);
+    --chat--toggle--hover--background: linear-gradient(135deg, #1e293b 0%, #4338ca 100%);
+    --chat--toggle--active--background: linear-gradient(135deg, #0f172a 0%, #3730a3 100%);
+    --chat--toggle--color: #ffffff;
+    --chat--toggle--size: 56px;
+  }
+
+  .chat-window-wrapper {
+    z-index: 1090 !important;
+    font-family: var(--chat--font-family) !important;
+  }
+
+  .chat-window-wrapper .chat-window {
+    border-radius: 20px !important;
+    box-shadow: 0 24px 64px rgba(15, 23, 42, 0.24), 0 4px 16px rgba(79, 70, 229, 0.14) !important;
+    overflow: hidden !important;
+    border: 1px solid rgba(15, 23, 42, 0.08) !important;
+  }
+
+  .chat-window-wrapper .chat-header {
+    background: var(--chat--header--background) !important;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.12) !important;
+    box-shadow: 0 2px 10px rgba(15, 23, 42, 0.14);
+  }
+
+  .chat-window-wrapper .chat-header h1 {
+    font-weight: 800 !important;
+    letter-spacing: -0.02em;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .chat-window-wrapper .chat-header p {
+    color: rgba(224, 231, 255, 0.88) !important;
+    margin-top: 3px !important;
+  }
+
+  .chat-window-wrapper .chat-window-toggle {
+    background: var(--chat--toggle--background) !important;
+    box-shadow: 0 12px 28px rgba(79, 70, 229, 0.38), 0 2px 8px rgba(15, 23, 42, 0.2) !important;
+    transition: transform 0.18s ease, box-shadow 0.18s ease !important;
+  }
+
+  .chat-window-wrapper .chat-window-toggle:hover {
+    transform: translateY(-2px) scale(1.03);
+    box-shadow: 0 16px 34px rgba(79, 70, 229, 0.45), 0 4px 10px rgba(15, 23, 42, 0.24) !important;
+  }
+
+  .chat-window-wrapper .chat-message-from-bot {
+    box-shadow: 0 2px 8px rgba(15, 23, 42, 0.05);
+    border-bottom-left-radius: 5px !important;
+  }
+
+  .chat-window-wrapper .chat-message-from-user {
+    background: var(--chat--message--user--background) !important;
+    box-shadow: 0 4px 12px rgba(79, 70, 229, 0.22);
+    border-bottom-right-radius: 5px !important;
+  }
+
+  .chat-window-wrapper .chat-message a {
+    color: #4f46e5;
+    font-weight: 600;
+    text-decoration: underline;
+    text-underline-offset: 2px;
+  }
+
+  .chat-window-wrapper .chat-input {
+    border-top: 1px solid #e2e8f0 !important;
+    padding: 10px 12px !important;
+    background: #ffffff !important;
+  }
+
+  .chat-window-wrapper .chat-inputs {
+    border: 1px solid #cbd5e1 !important;
+    border-radius: 14px !important;
+    background: #f8fafc !important;
+    padding: 2px 6px !important;
+    transition: border-color 0.15s ease, box-shadow 0.15s ease;
+  }
+
+  .chat-window-wrapper .chat-inputs:focus-within {
+    border-color: #4f46e5 !important;
+    box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.14) !important;
+    background: #ffffff !important;
+  }
+
+  .chat-window-wrapper .chat-input-send-button {
+    color: #4f46e5 !important;
+  }
+
+  .verve-nav-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    margin-top: 6px;
+    padding: 5px 10px;
+    border-radius: 999px;
+    font-size: 0.78rem;
+    font-weight: 700;
+    color: #3730a3;
+    background: #eef2ff;
+    border: 1px solid #c7d2fe;
+    text-decoration: none !important;
+  }
+
+  @media (max-width: 520px) {
+    :root {
+      --chat--window--width: calc(100vw - 16px);
+      --chat--window--height: calc(100vh - 96px);
+      --chat--window--right: 8px;
+      --chat--window--bottom: 76px;
+    }
+  }
+</style>
 <script type="module">
   import { createChat } from 'https://cdn.jsdelivr.net/npm/@n8n/chat/dist/chat.bundle.es.js';
 
   const WEBHOOK = 'https://satish16.app.n8n.cloud/webhook/5c1b56b5-2745-4332-9b4b-8a30fde3e149/chat';
+  const NAV_TAG_RE = /\[\[NAV:([^\]]+)\]\]/gi;
+  const SAFE_NAV_RE = /^\/(?:$|shop\/?(?:\?[^\s<>"']*)?$|products\/(?:\d+\/)?$|cart\/?$|checkout\/?$|orders\/(?:\d+\/)?(?:\?status=[a-z]+)?$|wishlist\/?$|auth\/(?:profile|dashboard)\/?$|admin\/?(?:[a-z0-9_/-]*)?$)/i;
+  const NAV_STATE_KEY = 'verve_ai_last_nav_sig';
+  const REOPEN_KEY = 'verve_ai_reopen';
+
   const getCsrf = () => {
     const match = document.cookie.match(/(?:^|;\s*)csrftoken=([^;]+)/);
     return match ? decodeURIComponent(match[1]) : '';
@@ -27,6 +201,111 @@
     }
   }
 
+  function isSafeInternalPath(path) {
+    if (!path || typeof path !== 'string') return false;
+    const clean = path.trim();
+    if (!clean.startsWith('/') || clean.startsWith('//') || clean.includes('..')) return false;
+    return SAFE_NAV_RE.test(clean);
+  }
+
+  function prettyLabelForPath(path) {
+    if (path === '/') return 'Home';
+    if (path.startsWith('/orders/')) return 'Orders';
+    if (path.startsWith('/cart')) return 'Cart';
+    if (path.startsWith('/checkout')) return 'Checkout';
+    if (path.startsWith('/wishlist')) return 'Wishlist';
+    if (path.startsWith('/auth/profile')) return 'Profile';
+    if (path.startsWith('/auth/dashboard')) return 'Dashboard';
+    if (path.startsWith('/products/')) return 'Product';
+    if (path.startsWith('/shop')) return 'Shop';
+    if (path.startsWith('/admin')) return 'Admin';
+    return 'Page';
+  }
+
+  let observerReady = false;
+  let lastBotTextSig = '';
+  let navScheduled = false;
+
+  function processBotMessageNode(msgEl, allowNavigate) {
+    if (!msgEl || msgEl.dataset.verveNavProcessed === '1') return;
+    const rawHtml = msgEl.innerHTML || '';
+    if (!rawHtml.includes('[[NAV:')) return;
+
+    const foundPaths = [];
+    const cleanedHtml = rawHtml.replace(NAV_TAG_RE, (_, rawPath) => {
+      const candidate = (rawPath || '').trim();
+      if (isSafeInternalPath(candidate)) {
+        foundPaths.push(candidate);
+      }
+      return '';
+    });
+
+    msgEl.innerHTML = cleanedHtml;
+    msgEl.dataset.verveNavProcessed = '1';
+
+    if (!foundPaths.length) return;
+    const target = foundPaths[foundPaths.length - 1];
+
+    // Add a clean clickable pill inside the bubble too
+    const pill = document.createElement('a');
+    pill.href = target;
+    pill.className = 'verve-nav-pill';
+    pill.innerHTML = `<i class="bi bi-box-arrow-up-right" aria-hidden="true"></i> Open ${prettyLabelForPath(target)}`;
+    msgEl.appendChild(pill);
+
+    if (!allowNavigate || navScheduled) return;
+
+    const sig = `${target}|${(msgEl.textContent || '').trim().slice(0, 80)}`;
+    if (sig === lastBotTextSig || sessionStorage.getItem(NAV_STATE_KEY) === sig) return;
+    const current = window.location.pathname + window.location.search;
+    if (current === target || current === target.replace(/\/$/, '')) return;
+
+    lastBotTextSig = sig;
+    sessionStorage.setItem(NAV_STATE_KEY, sig);
+    sessionStorage.setItem(REOPEN_KEY, '1');
+    navScheduled = true;
+
+    setTimeout(() => {
+      window.location.href = target;
+    }, 850);
+  }
+
+  let navObserver = null;
+  function attachNavigationWatcher() {
+    if (navObserver) navObserver.disconnect();
+    observerReady = false;
+
+    // Strip tags in initial loaded history WITHOUT auto-navigating
+    setTimeout(() => {
+      document.querySelectorAll('.chat-message-from-bot .chat-message-markdown, .chat-message-from-bot').forEach((el) => {
+        if (el.classList.contains('chat-message-markdown') || !el.querySelector('.chat-message-markdown')) {
+          processBotMessageNode(el, false);
+        }
+      });
+      observerReady = true;
+    }, 900);
+
+    navObserver = new MutationObserver((mutations) => {
+      if (!observerReady) return;
+      for (const m of mutations) {
+        m.addedNodes.forEach((node) => {
+          if (node.nodeType !== 1) return;
+          const targets = [];
+          if (node.matches && node.matches('.chat-message-from-bot')) {
+            targets.push(node.querySelector('.chat-message-markdown') || node);
+          } else if (node.querySelectorAll) {
+            node.querySelectorAll('.chat-message-from-bot').forEach((b) => {
+              targets.push(b.querySelector('.chat-message-markdown') || b);
+            });
+          }
+          targets.forEach((el) => processBotMessageNode(el, true));
+        });
+      }
+    });
+
+    navObserver.observe(document.body, { childList: true, subtree: true });
+  }
+
   let app = null;
   async function mountChat() {
     const token = await fetchToken();
@@ -38,9 +317,36 @@
       webhookUrl: WEBHOOK,
       mode: 'window',
       loadPreviousSession: true,
+      showWelcomeScreen: false,
+      defaultLanguage: 'en',
       metadata: { token },
-      initialMessages: ['Hi! I am the Verve Store assistant. How can I help you today?'],
+      initialMessages: [
+        'Hi {{ request.user.display_name|escapejs }}! Main Verve Store AI Assistant hoon.',
+        'Mujhse products search, cart manage, COD order, order tracking, ya koi page open karwane ke liye pooch sakte ho (jaise: "orders page kholo").',
+      ],
+      i18n: {
+        en: {
+          title: 'Verve AI Assistant',
+          subtitle: 'Live Stock · Cart · Orders · Quick Navigation',
+          footer: '',
+          getStarted: 'Start Shopping',
+          inputPlaceholder: 'Ask about products, cart, orders, or open a page...',
+        },
+      },
     });
+
+    attachNavigationWatcher();
+
+    if (sessionStorage.getItem(REOPEN_KEY) === '1') {
+      sessionStorage.removeItem(REOPEN_KEY);
+      setTimeout(() => {
+        const toggle = document.querySelector('.chat-window-toggle');
+        const win = document.querySelector('.chat-window');
+        if (toggle && (!win || win.offsetParent === null)) {
+          toggle.click();
+        }
+      }, 300);
+    }
   }
 
   mountChat();
