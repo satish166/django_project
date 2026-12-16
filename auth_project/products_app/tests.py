@@ -1605,6 +1605,76 @@ class SeoAndMinifiedAssetsTests(TestCase):
         self.assertNotContains(login_res, 'Auth App')
 
 
+class ImageSearchFallbackTests(TestCase):
+    def setUp(self):
+        self.cat = Category.objects.create(name='Accessories', slug='acc-img')
+        self.red_prod = Product.objects.create(
+            category=self.cat,
+            name='Red Ceramic Mug',
+            price=Decimal('499.00'),
+            description='Bright red mug',
+            image='https://example.com/red.jpg',
+            stock=5,
+            available=True,
+        )
+        self.blue_prod = Product.objects.create(
+            category=self.cat,
+            name='Blue Travel Flask',
+            price=Decimal('799.00'),
+            description='Deep blue flask',
+            image='https://example.com/blue.jpg',
+            stock=5,
+            available=True,
+        )
+
+    def _make_jpeg_bytes(self, color):
+        buf = BytesIO()
+        Image.new('RGB', (120, 120), color=color).save(buf, format='JPEG')
+        return buf.getvalue()
+
+    def test_visual_similarity_ranks_matching_image_first(self):
+        from products_app.services.image_search_fallback import (
+            compute_visual_similarity,
+            extract_visual_features,
+        )
+
+        f_red = extract_visual_features(Image.new('RGB', (120, 120), color=(220, 20, 20)))
+        f_red_similar = extract_visual_features(Image.new('RGB', (120, 120), color=(210, 35, 30)))
+        f_blue = extract_visual_features(Image.new('RGB', (120, 120), color=(20, 40, 220)))
+
+        self.assertAlmostEqual(compute_visual_similarity(f_red, f_red), 1.0, places=5)
+        self.assertGreater(
+            compute_visual_similarity(f_red, f_red_similar),
+            compute_visual_similarity(f_red, f_blue),
+        )
+
+    def test_image_search_view_falls_back_cleanly_on_import_error(self):
+        import builtins
+
+        real_import = builtins.__import__
+
+        def block_clip_import(name, *args, **kwargs):
+            if name.endswith('services.image_search') or name == 'products_app.services.image_search':
+                raise ImportError('torch not installed')
+            return real_import(name, *args, **kwargs)
+
+        fake_results = [
+            {'product_id': self.red_prod.pk, 'product_name': self.red_prod.name, 'similarity': 0.91},
+            {'product_id': self.blue_prod.pk, 'product_name': self.blue_prod.name, 'similarity': 0.42},
+        ]
+        upload = SimpleUploadedFile('red_mug.jpg', self._make_jpeg_bytes((220, 20, 20)), content_type='image/jpeg')
+
+        with patch('builtins.__import__', side_effect=block_clip_import), \
+             patch('products_app.services.image_search_fallback.search_products_by_image_lightweight', return_value=fake_results):
+            res = self.client.post(reverse('image-search'), {'image': upload}, follow=True)
+
+        self.assertEqual(res.status_code, 200)
+        self.assertContains(res, 'Visual Search Results')
+        self.assertContains(res, 'red_mug.jpg')
+        self.assertContains(res, 'Red Ceramic Mug')
+
+
+
 
 
 

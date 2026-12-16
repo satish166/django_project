@@ -567,11 +567,23 @@ def image_search_view(request):
         messages.error(request, "Please upload a valid image.")
         return redirect('shop')
 
-    # Step 3: AI image search (lazy import avoids loading PyTorch/CLIP on startup)
+    # Step 3: AI image search (CLIP locally, lightweight pure-Pillow fallback on serverless)
     try:
-        from .services.image_search import search_products_by_image
+        try:
+            from .services.image_search import search_products_by_image
 
-        results = search_products_by_image(image)
+            results = search_products_by_image(image)
+        except ImportError:
+            from .services.image_search_fallback import (
+                search_products_by_image_lightweight,
+            )
+
+            logger.info("Using lightweight pure-Pillow visual search fallback.")
+            results = search_products_by_image_lightweight(image)
+
+        if not results:
+            messages.error(request, "No visually matching products with images were found right now.")
+            return redirect('shop')
 
         # Build compact JPEG preview thumbnail so user sees which photo was searched
         preview_img = image.copy()
@@ -585,12 +597,8 @@ def image_search_view(request):
         request.session['image_search_preview'] = f"data:image/jpeg;base64,{preview_b64}"
         request.session['image_search_filename'] = uploaded_image.name
 
-    except ImportError:
-        logger.warning("AI image search dependencies are not installed in this environment.")
-        messages.error(request, "AI Image Search is currently unavailable in this deployment environment.")
-        return redirect('shop')
     except Exception:
-        logger.exception("AI image search failed.")
+        logger.exception("Image search failed.")
         messages.error(request, "Image search failed. Please try again.")
         return redirect('shop')
 
