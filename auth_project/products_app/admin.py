@@ -52,6 +52,8 @@ class OrderAdmin(admin.ModelAdmin):
         'shipping_city',
         'created_at',
     )
+    list_display_links = ('id', 'order_number')
+    list_editable = ('status',)
     list_filter = (
         'status',
         'payment_method',
@@ -61,6 +63,59 @@ class OrderAdmin(admin.ModelAdmin):
     )
     search_fields = ('order_number', 'user__username', 'user__email', 'shipping_name', 'shipping_phone')
     inlines = [OrderItemInline]
+    actions = (
+        'mark_confirmed_action',
+        'mark_shipped_action',
+        'mark_delivered_action',
+        'mark_completed_action',
+    )
+
+    def save_model(self, request, obj, form, change):
+        if obj.status in {Order.STATUS_DELIVERED, Order.STATUS_COMPLETED} and not obj.delivered_at:
+            obj.delivered_at = timezone.now()
+        super().save_model(request, obj, form, change)
+
+    def _bulk_update_status(self, request, queryset, new_status, label):
+        now = timezone.now()
+        eligible = queryset.exclude(status=Order.STATUS_CANCELLED).exclude(status=new_status)
+        skipped = queryset.filter(status=Order.STATUS_CANCELLED).count()
+        updated = 0
+        for order in eligible:
+            order.status = new_status
+            update_fields = ['status', 'updated_at']
+            if new_status in {Order.STATUS_DELIVERED, Order.STATUS_COMPLETED} and not order.delivered_at:
+                order.delivered_at = now
+                update_fields.append('delivered_at')
+            order.save(update_fields=update_fields)
+            updated += 1
+        if updated:
+            self.message_user(
+                request,
+                f'{updated} order(s) marked as {label}.',
+                level=messages.SUCCESS,
+            )
+        if skipped:
+            self.message_user(
+                request,
+                f'{skipped} cancelled order(s) skipped (reopen individually if needed).',
+                level=messages.WARNING,
+            )
+
+    @admin.action(description='Mark selected orders as Confirmed')
+    def mark_confirmed_action(self, request, queryset):
+        self._bulk_update_status(request, queryset, Order.STATUS_CONFIRMED, 'Confirmed')
+
+    @admin.action(description='Mark selected orders as Shipped')
+    def mark_shipped_action(self, request, queryset):
+        self._bulk_update_status(request, queryset, Order.STATUS_SHIPPED, 'Shipped')
+
+    @admin.action(description='Mark selected orders as Delivered')
+    def mark_delivered_action(self, request, queryset):
+        self._bulk_update_status(request, queryset, Order.STATUS_DELIVERED, 'Delivered')
+
+    @admin.action(description='Mark selected orders as Completed')
+    def mark_completed_action(self, request, queryset):
+        self._bulk_update_status(request, queryset, Order.STATUS_COMPLETED, 'Completed')
 
 
 @admin.register(OrderItem)
