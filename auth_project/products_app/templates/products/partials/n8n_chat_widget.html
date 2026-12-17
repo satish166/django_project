@@ -489,6 +489,148 @@
     cursor: not-allowed;
   }
 
+  .vv-lang-btn {
+    height: 28px;
+    padding: 0 8px;
+    border: 1px solid #e2e8f0;
+    border-radius: 8px;
+    background: #f8fafc;
+    color: #334155;
+    font-family: inherit;
+    font-size: 0.7rem;
+    font-weight: 800;
+    letter-spacing: 0.03em;
+    cursor: pointer;
+    transition: background 0.14s ease, border-color 0.14s ease, color 0.14s ease;
+  }
+
+  .vv-lang-btn:hover {
+    background: #eef2ff;
+    border-color: #c7d2fe;
+    color: #3730a3;
+  }
+
+  .vv-icon-btn.is-active {
+    background: #eef2ff;
+    color: #4f46e5;
+  }
+
+  .vv-icon-btn.is-live {
+    background: #fee2e2;
+    color: #be123c;
+    animation: vv-pulse-soft 1.4s ease-in-out infinite;
+  }
+
+  .vv-mic {
+    width: 34px;
+    height: 34px;
+    border: none;
+    border-radius: 10px;
+    background: #eef2ff;
+    color: #4f46e5;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    flex-shrink: 0;
+    font-size: 0.92rem;
+    transition: background 0.14s ease, color 0.14s ease, transform 0.14s ease;
+  }
+
+  .vv-mic:hover {
+    background: #e0e7ff;
+  }
+
+  .vv-mic.is-listening {
+    background: #e11d48;
+    color: #ffffff;
+    animation: vv-mic-ring 1.25s ease-out infinite;
+  }
+
+  @keyframes vv-mic-ring {
+    0% { box-shadow: 0 0 0 0 rgba(225, 29, 72, 0.45); }
+    70% { box-shadow: 0 0 0 9px rgba(225, 29, 72, 0); }
+    100% { box-shadow: 0 0 0 0 rgba(225, 29, 72, 0); }
+  }
+
+  @keyframes vv-pulse-soft {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.65; }
+  }
+
+  .vv-voice-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 7px 12px;
+    margin-bottom: 8px;
+    border-radius: 12px;
+    background: #eef2ff;
+    border: 1px solid #c7d2fe;
+    color: #312e81;
+    font-size: 0.76rem;
+    font-weight: 700;
+  }
+
+  .vv-voice-bar[hidden] {
+    display: none;
+  }
+
+  .vv-voice-bar.is-listening {
+    background: #fff1f2;
+    border-color: #fecdd3;
+    color: #9f1239;
+  }
+
+  .vv-voice-left {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+  }
+
+  .vv-eq {
+    display: inline-flex;
+    align-items: flex-end;
+    gap: 2px;
+    height: 12px;
+  }
+
+  .vv-eq span {
+    width: 3px;
+    height: 4px;
+    border-radius: 2px;
+    background: currentColor;
+    animation: vv-eq 0.9s ease-in-out infinite;
+  }
+
+  .vv-eq span:nth-child(2) { animation-delay: 0.15s; }
+  .vv-eq span:nth-child(3) { animation-delay: 0.3s; }
+  .vv-eq span:nth-child(4) { animation-delay: 0.45s; }
+
+  @keyframes vv-eq {
+    0%, 100% { height: 4px; }
+    50% { height: 12px; }
+  }
+
+  .vv-voice-stop {
+    border: none;
+    border-radius: 8px;
+    padding: 4px 9px;
+    background: #0f172a;
+    color: #ffffff;
+    font-family: inherit;
+    font-size: 0.7rem;
+    font-weight: 700;
+    cursor: pointer;
+    flex-shrink: 0;
+  }
+
+  .vv-voice-stop:hover {
+    background: #1e293b;
+  }
+
   @media (max-width: 520px) {
     .vv-chat { right: 12px; bottom: 12px; }
     .vv-panel {
@@ -521,6 +663,13 @@
         </div>
       </div>
       <div class="vv-head-actions">
+        <button type="button" id="vv-lang" class="vv-lang-btn" title="Switch voice language (English / Hindi)" aria-label="Switch voice language">EN</button>
+        <button type="button" id="vv-live" class="vv-icon-btn" title="Start hands-free live voice mode" aria-label="Toggle live voice mode" aria-pressed="false">
+          <i class="bi bi-soundwave" aria-hidden="true"></i>
+        </button>
+        <button type="button" id="vv-speak" class="vv-icon-btn is-active" title="Toggle voice replies" aria-label="Toggle voice replies" aria-pressed="true">
+          <i class="bi bi-volume-up" aria-hidden="true"></i>
+        </button>
         <button type="button" id="vv-clear" class="vv-icon-btn" title="Clear chat history" aria-label="Clear chat history">
           <i class="bi bi-trash3" aria-hidden="true"></i>
         </button>
@@ -551,9 +700,19 @@
     </div>
 
     <div class="vv-foot">
+      <div id="vv-voice-bar" class="vv-voice-bar" hidden>
+        <span class="vv-voice-left">
+          <span class="vv-eq" aria-hidden="true"><span></span><span></span><span></span><span></span></span>
+          <span id="vv-voice-label">Listening...</span>
+        </span>
+        <button type="button" id="vv-voice-stop" class="vv-voice-stop">Stop</button>
+      </div>
       <form id="vv-form" class="vv-form" autocomplete="off">
         <label for="vv-input" class="sr-only">Message Verve Assistant</label>
-        <input id="vv-input" class="vv-input" type="text" maxlength="600" placeholder="Ask anything or say 'orders kholo'..." required>
+        <input id="vv-input" class="vv-input" type="text" maxlength="600" placeholder="Type or tap mic to speak..." required>
+        <button id="vv-mic" class="vv-mic" type="button" title="Speak command" aria-label="Speak command">
+          <i class="bi bi-mic-fill" aria-hidden="true"></i>
+        </button>
         <button id="vv-send" class="vv-send" type="submit" aria-label="Send message">
           <i class="bi bi-arrow-up" aria-hidden="true"></i>
         </button>
@@ -574,6 +733,8 @@
   const SESS_KEY = `vv_chat_sid_${USER_ID}`;
   const OPEN_KEY = `vv_chat_open_${USER_ID}`;
   const TOKEN_KEY = `vv_chat_tok_${USER_ID}`;
+  const LANG_KEY = 'vv_voice_lang';
+  const SPEAK_KEY = 'vv_voice_speak';
   const NAV_TAG_RE = /\[\[NAV:([^\]]+)\]\]/gi;
   const PROD_TAG_RE = /\[\[PRODUCT:(\d+)\]\]/gi;
   const SAFE_NAV_RE = /^\/(?:$|shop\/?(?:\?[^\s<>"']*)?$|products\/(?:\d+\/)?$|cart\/?$|checkout\/?$|orders\/(?:\d+\/)?(?:\?status=[a-z]+)?$|wishlist\/?$|auth\/(?:profile|dashboard)\/?$|admin\/?(?:[a-z0-9_/-]*)?$)/i;
@@ -587,11 +748,221 @@
   const sendBtn = document.getElementById('vv-send');
   const closeBtn = document.getElementById('vv-close');
   const clearBtn = document.getElementById('vv-clear');
+  const langBtn = document.getElementById('vv-lang');
+  const liveBtn = document.getElementById('vv-live');
+  const speakBtn = document.getElementById('vv-speak');
+  const micBtn = document.getElementById('vv-mic');
+  const voiceBar = document.getElementById('vv-voice-bar');
+  const voiceLabel = document.getElementById('vv-voice-label');
+  const voiceStopBtn = document.getElementById('vv-voice-stop');
+
+  const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition || null;
+  const hasTTS = typeof window.speechSynthesis !== 'undefined' && typeof window.SpeechSynthesisUtterance !== 'undefined';
 
   let isBusy = false;
   let historyLoaded = false;
   let catalogCache = null;
   let activeSessionId = sessionStorage.getItem(SESS_KEY) || '';
+  let voiceLang = localStorage.getItem(LANG_KEY) === 'hi-IN' ? 'hi-IN' : 'en-IN';
+  let speakEnabled = localStorage.getItem(SPEAK_KEY) !== '0';
+  let isLiveMode = false;
+  let isListening = false;
+  let recognition = null;
+  let finalTranscript = '';
+  let resumeTimer = null;
+
+  const syncVoiceUI = () => {
+    langBtn.textContent = voiceLang === 'hi-IN' ? 'HI' : 'EN';
+    speakBtn.classList.toggle('is-active', speakEnabled);
+    speakBtn.setAttribute('aria-pressed', speakEnabled ? 'true' : 'false');
+    const spIcon = speakBtn.querySelector('i');
+    if (spIcon) spIcon.className = speakEnabled ? 'bi bi-volume-up' : 'bi bi-volume-mute';
+    liveBtn.classList.toggle('is-live', isLiveMode);
+    liveBtn.setAttribute('aria-pressed', isLiveMode ? 'true' : 'false');
+    micBtn.classList.toggle('is-listening', isListening);
+  };
+
+  const showVoiceBar = (text, listening = false) => {
+    voiceLabel.textContent = text;
+    voiceBar.classList.toggle('is-listening', listening);
+    voiceBar.hidden = false;
+  };
+
+  const hideVoiceBar = () => {
+    voiceBar.hidden = true;
+    voiceBar.classList.remove('is-listening');
+  };
+
+  const toSpeakableText = (raw) => {
+    let t = String(raw || '')
+      .replace(NAV_TAG_RE, '')
+      .replace(PROD_TAG_RE, '')
+      .replace(/!\[[^\]]*\]\([^)]*\)/g, '')
+      .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
+      .replace(/https?:\/\/\S+/g, '')
+      .replace(/[`*_#>]+/g, ' ')
+      .replace(/₹\s*/g, 'rupees ')
+      .replace(/\s+/g, ' ')
+      .trim();
+    if (t.length > 420) {
+      t = `${t.slice(0, 420).replace(/\s+\S*$/, '')}. Check the chat for full details.`;
+    }
+    return t;
+  };
+
+  const stopSpeaking = () => {
+    if (hasTTS) {
+      try { window.speechSynthesis.cancel(); } catch {}
+    }
+  };
+
+  const stopListening = () => {
+    if (resumeTimer) {
+      clearTimeout(resumeTimer);
+      resumeTimer = null;
+    }
+    isListening = false;
+    if (recognition) {
+      try { recognition.onresult = null; recognition.onend = null; recognition.onerror = null; recognition.stop(); } catch {}
+      recognition = null;
+    }
+    syncVoiceUI();
+  };
+
+  const stopAllVoice = ({ exitLive = false } = {}) => {
+    if (exitLive) isLiveMode = false;
+    stopListening();
+    stopSpeaking();
+    hideVoiceBar();
+    syncVoiceUI();
+  };
+
+  const pickVoice = () => {
+    if (!hasTTS) return null;
+    const voices = window.speechSynthesis.getVoices() || [];
+    const target = voiceLang.toLowerCase();
+    const shortLang = target.split('-')[0];
+    return (
+      voices.find((v) => v.lang && v.lang.toLowerCase() === target) ||
+      voices.find((v) => v.lang && v.lang.toLowerCase().startsWith(shortLang)) ||
+      null
+    );
+  };
+
+  const speakText = (text, onDone) => {
+    const clean = toSpeakableText(text);
+    if (!hasTTS || !speakEnabled || !clean) {
+      if (onDone) onDone();
+      return;
+    }
+    stopSpeaking();
+    showVoiceBar(isLiveMode ? 'Speaking (Live mode)...' : 'Speaking reply...', false);
+    const utter = new SpeechSynthesisUtterance(clean);
+    utter.lang = voiceLang;
+    utter.rate = 1.03;
+    const chosen = pickVoice();
+    if (chosen) utter.voice = chosen;
+
+    let finished = false;
+    const done = () => {
+      if (finished) return;
+      finished = true;
+      clearTimeout(guard);
+      if (!isListening && !isBusy) {
+        if (!isLiveMode) hideVoiceBar();
+      }
+      if (onDone) onDone();
+    };
+    utter.onend = done;
+    utter.onerror = done;
+    // Safety fallback in case a browser never fires onend
+    const guard = setTimeout(done, Math.min(20000, Math.max(4000, clean.length * 95)));
+    try {
+      window.speechSynthesis.speak(utter);
+    } catch {
+      done();
+    }
+  };
+
+  const startListening = () => {
+    if (!SpeechRec) {
+      appendBubble('bot', 'Voice input Chrome ya Edge browser mein best kaam karta hai. Please unme try karo.', null, [], true);
+      isLiveMode = false;
+      syncVoiceUI();
+      return;
+    }
+    if (isBusy || panel.hidden) return;
+    stopSpeaking();
+    stopListening();
+
+    finalTranscript = '';
+    const rec = new SpeechRec();
+    recognition = rec;
+    rec.lang = voiceLang;
+    rec.interimResults = true;
+    rec.continuous = false;
+    rec.maxAlternatives = 1;
+
+    isListening = true;
+    showVoiceBar(
+      voiceLang === 'hi-IN'
+        ? (isLiveMode ? 'Sun raha hoon (Live)... boliye' : 'Sun raha hoon... boliye')
+        : (isLiveMode ? 'Listening (Live)... speak now' : 'Listening... speak now'),
+      true
+    );
+    syncVoiceUI();
+
+    rec.onresult = (event) => {
+      let interim = '';
+      for (let i = event.resultIndex; i < event.results.length; i += 1) {
+        const chunk = event.results[i][0].transcript;
+        if (event.results[i].isFinal) {
+          finalTranscript += `${chunk} `;
+        } else {
+          interim += chunk;
+        }
+      }
+      input.value = `${finalTranscript}${interim}`.trim();
+    };
+
+    rec.onerror = (event) => {
+      const err = event && event.error;
+      isListening = false;
+      recognition = null;
+      syncVoiceUI();
+      if (err === 'not-allowed' || err === 'service-not-allowed') {
+        isLiveMode = false;
+        hideVoiceBar();
+        syncVoiceUI();
+        appendBubble('bot', 'Microphone permission allow karo browser address bar se, phir mic dabao.', null, [], true);
+      } else if (err === 'no-speech' && isLiveMode && !panel.hidden && !isBusy) {
+        showVoiceBar('No speech heard — listening again...', true);
+        resumeTimer = setTimeout(startListening, 600);
+      } else {
+        if (!isLiveMode) hideVoiceBar();
+      }
+    };
+
+    rec.onend = () => {
+      const spoken = (finalTranscript || input.value || '').trim();
+      isListening = false;
+      recognition = null;
+      syncVoiceUI();
+      if (spoken && !isBusy) {
+        sendMessage(spoken, { fromVoice: true });
+      } else if (!isBusy && !isLiveMode) {
+        hideVoiceBar();
+      }
+    };
+
+    try {
+      rec.start();
+    } catch {
+      stopAllVoice({ exitLive: true });
+    }
+  };
+
+  syncVoiceUI();
 
   const getCsrf = () => {
     const m = document.cookie.match(/(?:^|;\s*)csrftoken=([^;]+)/);
@@ -905,12 +1276,21 @@
       loadCatalog();
       getToken();
       setTimeout(() => input && input.focus(), 50);
+    } else {
+      stopAllVoice({ exitLive: true });
     }
   };
 
-  const sendMessage = async (rawText) => {
+  const sendMessage = async (rawText, opts = {}) => {
     const cleanText = (rawText || '').trim();
     if (!cleanText || isBusy) return;
+    const fromVoice = !!opts.fromVoice;
+
+    stopListening();
+    stopSpeaking();
+    if (fromVoice || isLiveMode) {
+      showVoiceBar('Thinking...', false);
+    }
 
     isBusy = true;
     sendBtn.disabled = true;
@@ -949,6 +1329,7 @@
         const msg = 'Assistant abhi respond nahi kar pa raha. Please thodi der baad try karo.';
         appendBubble('bot', msg, null, [], true);
         await saveMessageToDb({ role: 'assistant', content: msg, is_error: true });
+        if (!isLiveMode) hideVoiceBar();
         return;
       }
 
@@ -968,24 +1349,78 @@
         const current = window.location.pathname + window.location.search;
         if (current !== navPath && current !== navPath.replace(/\/$/, '')) {
           sessionStorage.setItem(OPEN_KEY, '1');
-          setTimeout(() => { window.location.href = navPath; }, 900);
+          let didNav = false;
+          const navigateNow = () => {
+            if (didNav) return;
+            didNav = true;
+            window.location.href = navPath;
+          };
+          if ((fromVoice || isLiveMode) && speakEnabled && hasTTS) {
+            speakText(display, navigateNow);
+            setTimeout(navigateNow, 2600);
+          } else {
+            setTimeout(navigateNow, 900);
+          }
+          return;
         }
+      }
+
+      if (fromVoice || isLiveMode) {
+        speakText(display, () => {
+          if (isLiveMode && !panel.hidden && !isBusy) {
+            resumeTimer = setTimeout(startListening, 450);
+          }
+        });
       }
     } catch {
       typingRow.remove();
       const errText = 'Connection error. Please try again.';
       appendBubble('bot', errText, null, [], true);
+      if (!isLiveMode) hideVoiceBar();
     } finally {
       isBusy = false;
       sendBtn.disabled = false;
-      if (!panel.hidden) input.focus();
+      if (!panel.hidden && !isListening) input.focus();
     }
   };
 
   fab.addEventListener('click', () => setOpen(panel.hidden));
   closeBtn.addEventListener('click', () => setOpen(false));
+  langBtn.addEventListener('click', () => {
+    voiceLang = voiceLang === 'en-IN' ? 'hi-IN' : 'en-IN';
+    localStorage.setItem(LANG_KEY, voiceLang);
+    syncVoiceUI();
+    if (isListening) startListening();
+  });
+  speakBtn.addEventListener('click', () => {
+    speakEnabled = !speakEnabled;
+    localStorage.setItem(SPEAK_KEY, speakEnabled ? '1' : '0');
+    if (!speakEnabled) stopSpeaking();
+    syncVoiceUI();
+  });
+  micBtn.addEventListener('click', () => {
+    if (isListening) {
+      stopListening();
+      if (!isLiveMode) hideVoiceBar();
+    } else {
+      startListening();
+    }
+  });
+  liveBtn.addEventListener('click', () => {
+    if (isLiveMode) {
+      stopAllVoice({ exitLive: true });
+    } else {
+      isLiveMode = true;
+      speakEnabled = true;
+      localStorage.setItem(SPEAK_KEY, '1');
+      syncVoiceUI();
+      startListening();
+    }
+  });
+  voiceStopBtn.addEventListener('click', () => stopAllVoice({ exitLive: true }));
   clearBtn.addEventListener('click', async () => {
     if (isBusy) return;
+    stopAllVoice({ exitLive: true });
     try {
       await fetch(HISTORY_URL, {
         method: 'DELETE',
