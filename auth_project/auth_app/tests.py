@@ -481,3 +481,107 @@ class PincodeLookupTests(TestCase):
         self.assertNotIn('Shopping Cart', dropdown_html)
 
 
+class EmailOTPQuickLoginTests(TestCase):
+    def setUp(self):
+        from django.core.cache import cache
+        cache.clear()
+
+    def test_guest_cart_merges_on_new_email_otp_account_and_set_password(self):
+        import re
+        from django.core import mail
+        from products_app.models import CartItem, Category, Product
+
+        cat = Category.objects.create(name='Electronics', slug='electronics')
+        prod = Product.objects.create(
+            category=cat,
+            name='Wireless Headphones',
+            price='1999.00',
+            description='Audio',
+            stock=5,
+            available=True,
+        )
+
+        # Guest adds item to session cart
+        add_res = self.client.post(
+            reverse('add-to-cart', args=[prod.id]),
+            {'quantity': '2'},
+            HTTP_X_REQUESTED_WITH='XMLHttpRequest',
+        )
+        self.assertEqual(add_res.status_code, 200)
+        self.assertEqual(self.client.session.get('guest_cart'), {str(prod.id): 2})
+
+        # Login page shows Email OTP button with next=/checkout/
+        login_res = self.client.get(reverse('login'), {'next': reverse('checkout')})
+        self.assertContains(login_res, 'Continue with Email OTP')
+
+        # Request OTP for brand-new email
+        email = 'newbuyer@example.com'
+        send_res = self.client.post(
+            reverse('email_otp_login'),
+            {'email': email, 'next': reverse('checkout')},
+        )
+        self.assertRedirects(send_res, reverse('verify_email_otp_login'))
+        self.assertEqual(len(mail.outbox), 1)
+        otp = re.search(r'\b(\d{6})\b', mail.outbox[0].body).group(1)
+
+        # Wrong OTP fails
+        bad_res = self.client.post(reverse('verify_email_otp_login'), {'otp': '000000'})
+        self.assertEqual(bad_res.status_code, 200)
+        self.assertFalse(User.objects.filter(email=email).exists())
+
+        # Correct OTP creates passwordless user, merges cart, redirects to /checkout/
+        ok_res = self.client.post(reverse('verify_email_otp_login'), {'otp': otp})
+        self.assertRedirects(ok_res, reverse('checkout'))
+
+        user = User.objects.get(email=email)
+        self.assertTrue(user.is_active)
+        self.assertFalse(user.has_usable_password())
+        self.assertEqual(CartItem.objects.get(user=user, product=prod).quantity, 2)
+        self.assertFalse(self.client.session.get('guest_cart'))
+
+        # Profile shows Set Password (no Current Password field) and saves cleanly
+        prof_get = self.client.get(reverse('profile'))
+        self.assertContains(prof_get, 'Set Password')
+        self.assertNotContains(prof_get, 'Enter current password')
+
+        pw_res = self.client.post(
+            reverse('profile'),
+            {
+                'action': 'update_password',
+                'new_password': 'StrongNewPassword99!',
+                'confirm_password': 'StrongNewPassword99!',
+            },
+        )
+        self.assertRedirects(pw_res, reverse('profile'))
+        user.refresh_from_db()
+        self.assertTrue(user.has_usable_password())
+        self.assertTrue(user.check_password('StrongNewPassword99!'))
+
+    def test_existing_user_otp_login_preserves_password_and_rate_limits(self):
+        import re
+        from django.core import mail
+
+        existing = User.objects.create_user(
+            username='existing@example.com',
+            email='existing@example.com',
+            password='OriginalPassword123!',
+            is_active=True,
+        )
+        self.client.post(reverse('email_otp_login'), {'email': existing.email})
+        otp = re.search(r'\b(\d{6})\b', mail.outbox[-1].body).group(1)
+
+        ok_res = self.client.post(reverse('verify_email_otp_login'), {'otp': otp})
+        self.assertRedirects(ok_res, reverse('dashboard'))
+
+        existing.refresh_from_db()
+        self.assertTrue(existing.check_password('OriginalPassword123!'))
+
+        # Logout and hit rate limit on 6th OTP request within 10 minutes
+        self.client.logout()
+        for _ in range(4):
+            self.client.post(reverse('email_otp_login'), {'email': existing.email})
+        limited = self.client.post(reverse('email_otp_login'), {'email': existing.email})
+        self.assertContains(limited, 'Too many OTP requests')
+
+
+

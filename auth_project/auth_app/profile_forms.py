@@ -113,9 +113,14 @@ class UserPasswordUpdateForm(forms.Form):
 
     def __init__(self, *args, user=None, **kwargs):
         self.user = user
+        self.requires_current_password = True if user is None else user.has_usable_password()
         super().__init__(*args, **kwargs)
+        if not self.requires_current_password:
+            self.fields['current_password'].required = False
 
     def clean_current_password(self):
+        if not self.requires_current_password:
+            return ''
         current = self.cleaned_data.get('current_password') or ''
         if self.user is not None and not self.user.check_password(current):
             raise forms.ValidationError('Current password is incorrect.')

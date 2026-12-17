@@ -18,6 +18,11 @@ urlpatterns = [
     path('verify-otp/', views.verify_otp_view, name='verify_otp'),
     path('resend-otp/', views.resend_otp_view, name='resend_otp'),
 
+    # Passwordless Email OTP Quick Sign-In / Auto-Account
+    path('email-otp/', views.email_otp_login_view, name='email_otp_login'),
+    path('email-otp/verify/', views.verify_email_otp_login_view, name='verify_email_otp_login'),
+    path('email-otp/resend/', views.resend_email_otp_login_view, name='resend_email_otp_login'),
+
     # Forgot / Reset Password
     path('forgot-password/', views.forgot_password_view, name='forgot_password'),
     path('reset-password/', views.reset_password_view, name='reset_password'),

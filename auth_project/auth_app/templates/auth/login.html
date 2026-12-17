@@ -63,6 +63,16 @@
         </button>
 
         <div class="auth-divider">
+            <span>Or continue faster</span>
+        </div>
+
+        <a href="{% url 'email_otp_login' %}{% if next %}?next={{ next|urlencode }}{% endif %}"
+            class="btn btn-outline-modern w-100 d-flex align-items-center justify-content-center gap-2 mb-3">
+            <i class="bi bi-envelope-check"></i>
+            <span>Continue with Email OTP</span>
+        </a>
+
+        <div class="auth-divider">
             <span>Don't have an account?</span>
         </div>
 

@@ -149,6 +149,7 @@
                             <div class="store-field-error">{{ password_form.non_field_errors|join:", " }}</div>
                             {% endif %}
 
+                            {% if password_form.requires_current_password %}
                             <div class="store-field-group">
                                 <label for="{{ password_form.current_password.id_for_label }}" class="store-field-label">Current Password</label>
                                 <input type="password"
@@ -161,6 +162,11 @@
                                 <span class="store-field-error">{{ password_form.current_password.errors|join:", " }}</span>
                                 {% endif %}
                             </div>
+                            {% else %}
+                            <div class="store-field-group">
+                                <small class="text-muted">You signed in with Email OTP. Set a password below if you'd also like to log in with a password.</small>
+                            </div>
+                            {% endif %}
 
                             <div class="store-field-row-2">
                                 <div class="store-field-group">
@@ -193,7 +199,7 @@
                             <div class="store-form-actions split-actions">
                                 <button type="submit" class="btn-secondary-store">
                                     <i class="bi bi-key" aria-hidden="true"></i>
-                                    <span>Update Password</span>
+                                    <span>{% if password_form.requires_current_password %}Update Password{% else %}Set Password{% endif %}</span>
                                 </button>
                                 <a href="{% url 'forgot_password' %}?email={{ request.user.email|urlencode }}" class="text-action-btn">
                                     Forgot Password? Reset via OTP &rarr;

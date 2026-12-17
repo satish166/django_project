@@ -10,8 +10,13 @@ from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError
 from .models import *
 from django.contrib.auth.hashers import make_password, check_password
+from django.core.cache import cache
 from django.core.mail import send_mail
+from django.core.validators import validate_email
+from django.db import transaction
 from django.utils import timezone
+from django.utils.http import url_has_allowed_host_and_scheme
+from django.views.decorators.http import require_POST
 
 from .forms import RegisterForm
 from .models import EmailOTP, UserProfile
@@ -199,6 +204,187 @@ def login_view(request):
     return render(request, 'auth/login.html', {'next': next_url})
 
 
+def _safe_auth_next(request, raw_next='', fallback='dashboard'):
+    candidate = (raw_next or '').strip()
+    if candidate and url_has_allowed_host_and_scheme(
+        candidate,
+        allowed_hosts={request.get_host()},
+        require_https=request.is_secure(),
+    ):
+        return candidate
+    return fallback
+
+
+def _is_otp_rate_limited(key, limit, window_seconds=600):
+    import time
+    now = time.time()
+    timestamps = cache.get(key, [])
+    if not isinstance(timestamps, list):
+        timestamps = []
+    recent = [ts for ts in timestamps if now - ts < window_seconds]
+    if len(recent) >= limit:
+        cache.set(key, recent, timeout=window_seconds)
+        return True
+    recent.append(now)
+    cache.set(key, recent, timeout=window_seconds)
+    return False
+
+
+def _display_name_from_email(email):
+    local = (email.split('@', 1)[0] or 'Customer').replace('.', ' ').replace('_', ' ').replace('-', ' ')
+    cleaned = ' '.join(part.capitalize() for part in local.split() if part)
+    return (cleaned or 'Customer')[:150]
+
+
+def email_otp_login_view(request):
+    """Send a 6-digit email OTP for passwordless sign-in or instant account creation."""
+    next_url = (request.POST.get('next') or request.GET.get('next') or '').strip()
+    if request.user.is_authenticated:
+        return redirect(_safe_auth_next(request, next_url))
+
+    if request.method == 'POST':
+        email = (request.POST.get('email') or '').strip().lower()
+        try:
+            validate_email(email)
+        except ValidationError:
+            return render(request, 'auth/email_otp_login.html', {
+                'email': email,
+                'next': next_url,
+                'error': 'Please enter a valid email address.',
+            })
+
+        client_ip = (request.META.get('REMOTE_ADDR') or 'unknown').strip()
+        if (
+            _is_otp_rate_limited(f'otp_login_email:{email}', limit=5, window_seconds=600)
+            or _is_otp_rate_limited(f'otp_login_ip:{client_ip}', limit=15, window_seconds=600)
+        ):
+            return render(request, 'auth/email_otp_login.html', {
+                'email': email,
+                'next': next_url,
+                'error': 'Too many OTP requests. Please wait a few minutes and try again.',
+            })
+
+        try:
+            send_otp(email, subject='Your Verve Store Sign-In OTP', purpose='Sign-In')
+        except Exception:
+            logger.exception('Failed to send quick-login email OTP.')
+            return render(request, 'auth/email_otp_login.html', {
+                'email': email,
+                'next': next_url,
+                'error': 'Unable to send OTP right now. Please try again shortly.',
+            })
+
+        request.session['otp_login_email'] = email
+        request.session['otp_login_next'] = _safe_auth_next(request, next_url, fallback='')
+        cache.delete(f'otp_login_attempts:{email}')
+        return redirect('verify_email_otp_login')
+
+    return render(request, 'auth/email_otp_login.html', {'next': next_url})
+
+
+def verify_email_otp_login_view(request):
+    """Verify email OTP, auto-create passwordless account if new, and merge guest cart via login()."""
+    email = (request.session.get('otp_login_email') or '').strip().lower()
+    next_url = (request.session.get('otp_login_next') or '').strip()
+    if not email:
+        return redirect('email_otp_login')
+
+    if request.method == 'POST':
+        otp = (request.POST.get('otp') or '').strip()
+        attempts_key = f'otp_login_attempts:{email}'
+        attempts = int(cache.get(attempts_key, 0) or 0)
+        if attempts >= 5:
+            EmailOTP.objects.filter(email=email).delete()
+            return render(request, 'auth/email_otp_verify.html', {
+                'email': email,
+                'next': next_url,
+                'error': 'Too many invalid attempts. Please resend a new OTP.',
+            })
+
+        otp_record, otp_error = _verify_user_otp(email, otp)
+        if otp_error:
+            if otp_error == 'Invalid OTP.':
+                cache.set(attempts_key, attempts + 1, timeout=300)
+            return render(request, 'auth/email_otp_verify.html', {
+                'email': email,
+                'next': next_url,
+                'error': otp_error,
+            })
+
+        cache.delete(attempts_key)
+        otp_record.delete()
+
+        with transaction.atomic():
+            user = User.objects.filter(email__iexact=email).order_by('id').first()
+            is_new_user = False
+            if user is None:
+                is_new_user = True
+                display = _display_name_from_email(email)
+                user = User(
+                    username=email[:150],
+                    email=email,
+                    full_name=display,
+                    first_name=display.split(' ')[0][:150],
+                    is_active=True,
+                )
+                user.set_unusable_password()
+                user.save()
+                UserProfile.objects.get_or_create(user=user, defaults={'phone': ''})
+            elif not user.is_active:
+                user.is_active = True
+                user.save(update_fields=['is_active'])
+
+        request.session.pop('otp_login_email', None)
+        request.session.pop('otp_login_next', None)
+
+        # Fires user_logged_in signal -> automatically merges guest cart & wishlist
+        login(request, user)
+        if is_new_user:
+            messages.success(
+                request,
+                'Account created & signed in! Your cart items are saved. You can set a password anytime from your Profile.',
+            )
+        else:
+            messages.success(request, 'Signed in successfully with Email OTP!')
+
+        return redirect(_safe_auth_next(request, next_url))
+
+    return render(request, 'auth/email_otp_verify.html', {'email': email, 'next': next_url})
+
+
+@require_POST
+def resend_email_otp_login_view(request):
+    """Resend a fresh 6-digit OTP to the email stored in the OTP-login session."""
+    email = (request.session.get('otp_login_email') or '').strip().lower()
+    next_url = (request.session.get('otp_login_next') or '').strip()
+    if not email:
+        return redirect('email_otp_login')
+
+    if _is_otp_rate_limited(f'otp_login_email:{email}', limit=5, window_seconds=600):
+        return render(request, 'auth/email_otp_verify.html', {
+            'email': email,
+            'next': next_url,
+            'error': 'Too many OTP requests. Please wait a few minutes and try again.',
+        })
+
+    try:
+        send_otp(email, subject='Your Verve Store Sign-In OTP', purpose='Sign-In')
+        cache.delete(f'otp_login_attempts:{email}')
+    except Exception:
+        logger.exception('Failed to resend quick-login email OTP.')
+        return render(request, 'auth/email_otp_verify.html', {
+            'email': email,
+            'next': next_url,
+            'error': 'Unable to resend OTP right now. Please try again.',
+        })
+
+    return render(request, 'auth/email_otp_verify.html', {
+        'email': email,
+        'next': next_url,
+        'message': 'New OTP sent to your email.',
+    })
+
+
 # Dashboard View
 # @login_required(login_url='login')
 def dashboard_view(request):
@@ -208,7 +394,7 @@ def dashboard_view(request):
 # Logout View
 def logout_view(request):
     logout(request)
-    return redirect('login')
+    return redirect('dashboard')
 
 
 @login_required(login_url='login')
