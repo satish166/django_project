@@ -1,9 +1,11 @@
-{% load static %}{% if request.user.is_authenticated %}
+{% load static %}
 <link rel="stylesheet" href="{% static 'css/n8n_chat_widget.min.css' %}">
 
 <div id="vv-chat-root"
      class="vv-chat"
-     data-user-id="{{ request.user.pk }}"
+     data-auth="{% if request.user.is_authenticated %}1{% else %}0{% endif %}"
+     data-user-id="{% if request.user.is_authenticated %}{{ request.user.pk }}{% else %}guest{% endif %}"
+     data-login-url="{% url 'login' %}"
      data-webhook-url="https://satish16.app.n8n.cloud/webhook/5c1b56b5-2745-4332-9b4b-8a30fde3e149/chat"
      data-token-url="{% url 'agent-token' %}"
      data-history-url="{% url 'agent-history' %}"
@@ -22,7 +24,7 @@
         <span class="vv-avatar" aria-hidden="true"><i class="bi bi-stars"></i></span>
         <div>
           <h2 id="vv-title" class="vv-title">Verve Assistant</h2>
-          <span class="vv-status"><span class="vv-status-dot" aria-hidden="true"></span>{% if request.user.is_staff %}Admin mode{% else %}Online{% endif %}</span>
+          <span class="vv-status"><span class="vv-status-dot" aria-hidden="true"></span>{% if request.user.is_authenticated %}{% if request.user.is_staff %}Admin mode{% else %}Online{% endif %}{% else %}Guest mode{% endif %}</span>
         </div>
       </div>
       <div class="vv-head-actions">
@@ -52,19 +54,24 @@
 
     <div id="vv-body" class="vv-body" role="log" aria-live="polite">
       <div id="vv-welcome" class="vv-welcome">
-        <p class="vv-welcome-hi">Hi {{ request.user.display_name }}! 👋</p>
-        <p class="vv-welcome-sub">Products search with images, live stock check, cart manage, COD orders, order tracking — ya sidha koi page open karwao.</p>
+        <p class="vv-welcome-hi">Hi{% if request.user.is_authenticated %} {{ request.user.display_name }}{% endif %}! 👋</p>
+        <p class="vv-welcome-sub">{% if request.user.is_authenticated %}Products search with images, live stock check, cart manage, COD orders, order tracking — ya sidha koi page open karwao.{% else %}Bina login ke products search karo, live stock dekho, aur guest cart mein add karo — login karte hi cart merge ho jayega!{% endif %}</p>
         <div class="vv-chips">
-          {% if request.user.is_staff %}
+          {% if request.user.is_authenticated and request.user.is_staff %}
           <button type="button" class="vv-chip js-vv-chip" data-prompt="Show low stock items">Low stock report</button>
           <button type="button" class="vv-chip js-vv-chip" data-prompt="List pending orders">Pending orders</button>
           <button type="button" class="vv-chip js-vv-chip" data-prompt="Show COD risk report">COD risk report</button>
           <button type="button" class="vv-chip js-vv-chip" data-prompt="admin orders panel kholo">Open admin</button>
-          {% else %}
+          {% elif request.user.is_authenticated %}
           <button type="button" class="vv-chip js-vv-chip" data-prompt="Show all products with prices">Browse products</button>
           <button type="button" class="vv-chip js-vv-chip" data-prompt="What is in my cart?">My cart</button>
           <button type="button" class="vv-chip js-vv-chip" data-prompt="Show my recent orders">My orders</button>
           <button type="button" class="vv-chip js-vv-chip" data-prompt="checkout page kholo">Open checkout</button>
+          {% else %}
+          <button type="button" class="vv-chip js-vv-chip" data-prompt="Show all products">Browse products</button>
+          <button type="button" class="vv-chip js-vv-chip" data-prompt="Products under 2000">Under ₹2000</button>
+          <button type="button" class="vv-chip js-vv-chip" data-prompt="cart kholo">View cart</button>
+          <button type="button" class="vv-chip js-vv-chip" data-prompt="login page kholo">Sign in</button>
           {% endif %}
         </div>
       </div>
@@ -93,4 +100,3 @@
 </div>
 
 <script src="{% static 'js/n8n_chat_widget.js' %}" defer></script>
-{% endif %}

@@ -6,7 +6,10 @@
   const HISTORY_URL = root.dataset.historyUrl || '/api/agent/history/';
   const PRODUCTS_URL = root.dataset.productsUrl || '/api/products/';
   const TOKEN_URL = root.dataset.tokenUrl || '/api/agent/token/';
-  const USER_ID = root.dataset.userId || 'user';
+  const IS_AUTH = root.dataset.auth === '1';
+  const LOGIN_URL = root.dataset.loginUrl || '/auth/login/';
+  const USER_ID = root.dataset.userId || 'guest';
+  const GUEST_HIST_KEY = 'vv_guest_hist_v1';
   const SESS_KEY = `vv_chat_sid_${USER_ID}`;
   const OPEN_KEY = `vv_chat_open_${USER_ID}`;
   const TOKEN_KEY = `vv_chat_tok_${USER_ID}`;
@@ -486,6 +489,14 @@
   };
 
   const saveMessageToDb = async (payload) => {
+    if (!IS_AUTH) {
+      try {
+        const list = JSON.parse(sessionStorage.getItem(GUEST_HIST_KEY) || '[]');
+        const next = (Array.isArray(list) ? list : []).concat([payload]).slice(-30);
+        sessionStorage.setItem(GUEST_HIST_KEY, JSON.stringify(next));
+      } catch {}
+      return;
+    }
     try {
       await fetch(HISTORY_URL, {
         method: 'POST',
@@ -502,6 +513,15 @@
   const loadPersistedHistory = async () => {
     if (historyLoaded) return;
     historyLoaded = true;
+    if (!IS_AUTH) {
+      try {
+        const list = JSON.parse(sessionStorage.getItem(GUEST_HIST_KEY) || '[]');
+        if (Array.isArray(list) && list.length) {
+          list.forEach((m) => appendBubble(m.role, m.content, m.nav_path || null, Array.isArray(m.products) ? m.products : [], !!m.is_error));
+        }
+      } catch {}
+      return;
+    }
     try {
       const r = await fetch(HISTORY_URL, { credentials: 'same-origin' });
       if (!r.ok) return;
@@ -522,6 +542,125 @@
         });
       }
     } catch {}
+  };
+
+  const syncHeaderCartUI = (data) => {
+    const wrapper = document.getElementById('mini-cart-wrapper');
+    if (wrapper && data.mini_cart_html) wrapper.innerHTML = data.mini_cart_html;
+    if (typeof data.cart_count === 'number') {
+      document.querySelectorAll('.js-nav-cart-label').forEach((el) => {
+        el.textContent = `Shopping Cart (${data.cart_count})`;
+      });
+    }
+    if (window.showStoreToast && data.message) window.showStoreToast(data.message);
+  };
+
+  const handleGuestTurn = async (text) => {
+    const q = text.toLowerCase();
+    const catalog = await loadCatalog();
+
+    // Match products mentioned by name or distinctive word
+    const tokens = q.replace(/[^a-z0-9\s]/g, ' ').split(/\s+/).filter((w) => w.length >= 3 && !['add', 'the', 'and', 'for', 'show', 'open', 'page', 'kholo', 'dikhao', 'cart', 'mein', 'me', 'daalo', 'under', 'below', 'less', 'than', 'want', 'buy', 'order', 'please', 'pls', 'hai', 'kya', 'mere', 'my', 'all', 'products', 'product', 'items', 'with', 'price', 'prices', 'stock', 'chahiye'].includes(w));
+    const matchProducts = (list) => list.filter((p) => {
+      const hay = `${p.name || ''} ${p.description || ''}`.toLowerCase();
+      return tokens.some((tok) => hay.includes(tok));
+    });
+
+    // 1. Add to guest session cart via Django's existing /cart/add/<id>/
+    const wantsAdd = /\b(add|daalo|dalo|put|rakh)\b/.test(q) && /\b(cart|bag)\b/.test(q) || /\b(add to cart|cart mein)\b/.test(q);
+    if (wantsAdd && catalog.length) {
+      const matched = matchProducts(catalog);
+      if (matched.length) {
+        const prod = matched[0];
+        const qtyMatch = q.match(/\b(\d{1,2})\b/);
+        const qty = qtyMatch ? Math.max(1, Math.min(20, parseInt(qtyMatch[1], 10))) : 1;
+        const fd = new FormData();
+        fd.append('quantity', String(qty));
+        const r = await fetch(`/cart/add/${prod.id}/`, {
+          method: 'POST',
+          body: fd,
+          credentials: 'same-origin',
+          headers: {
+            'X-Requested-With': 'XMLHttpRequest',
+            'X-CSRFToken': getCsrf(),
+          },
+        });
+        const data = await r.json().catch(() => ({}));
+        if (!r.ok) {
+          return { text: data.error || data.message || `Could not add ${prod.name} to cart.`, products: [normalizeProduct(prod)], navPath: null, isError: true };
+        }
+        syncHeaderCartUI(data);
+        return {
+          text: `**${prod.name}** (qty ${qty}) aapke **guest cart** mein add kar diya hai! Subtotal: **₹${data.cart_subtotal || prod.price}**.\nLogin ya checkout karte hi ye items automatically aapke account mein merge ho jayenge.`,
+          products: [normalizeProduct(prod)],
+          navPath: null,
+        };
+      }
+      return {
+        text: 'Kaunsa product cart mein add karna hai? Exact naam batao (jaise: `"Add Wireless Headphones to cart"`).',
+        products: catalog.slice(0, 4).map(normalizeProduct),
+        navPath: null,
+      };
+    }
+
+    // 2. Auth-only private actions (prompt login gracefully)
+    if (/\b(my orders|track|order status|profile|address|addresses|admin|low stock|cod risk|cancel order|place order|cod)\b/.test(q)) {
+      const nextParam = encodeURIComponent(window.location.pathname + window.location.search);
+      return {
+        text: `Ye action karne ke liye **sign in** zaroori hai. Aap bina login ke **products search**, **stock check**, aur **guest cart mein add** kar sakte ho — login karte hi cart automatically merge ho jayega!`,
+        products: [],
+        navPath: null,
+        loginUrl: `${LOGIN_URL}?next=${nextParam}`,
+      };
+    }
+
+    // 3. Public page navigation
+    if (/\b(kholo|open|go to|jao|le chalo|navigate|visit)\b/.test(q) || /^(cart|shop|home|wishlist|checkout|login|sign in)$/i.test(q.trim())) {
+      if (q.includes('cart')) return { text: 'Cart page open kar raha hoon — login karte hi ye items aapke account mein save ho jayenge.', products: [], navPath: '/cart/' };
+      if (q.includes('checkout')) return { text: 'Checkout page open kar raha hoon.', products: [], navPath: '/checkout/' };
+      if (q.includes('wishlist')) return { text: 'Wishlist page open kar raha hoon.', products: [], navPath: '/wishlist/' };
+      if (q.includes('login') || q.includes('sign in')) return { text: 'Login page open kar raha hoon.', products: [], navPath: `${LOGIN_URL}` };
+      if (q.includes('shop')) return { text: 'Shop catalog open kar raha hoon.', products: [], navPath: '/shop/' };
+      if (q.includes('home')) return { text: 'Home page open kar raha hoon.', products: [], navPath: '/' };
+    }
+
+    // 4. Product search / budget filter / browse
+    if (catalog.length) {
+      let filtered = catalog.filter((p) => p.available !== false);
+      const priceMatch = q.match(/(?:under|below|less than|<=|budget)\s*₹?\s*([\d,]+)/);
+      if (priceMatch) {
+        const cap = Number(priceMatch[1].replace(/,/g, ''));
+        if (!Number.isNaN(cap) && cap > 0) {
+          filtered = filtered.filter((p) => Number(p.price) <= cap);
+        }
+      }
+      if (tokens.length) {
+        const byWord = matchProducts(filtered);
+        if (byWord.length) filtered = byWord;
+        else if (!priceMatch) {
+          return {
+            text: `Mujhe **"${text}"** se match karta product nahi mila. Ye available products dekho ya Shop page browse karo:`,
+            products: catalog.slice(0, 4).map(normalizeProduct),
+            navPath: null,
+          };
+        }
+      }
+      const shown = filtered.slice(0, 4).map(normalizeProduct);
+      if (!shown.length) {
+        return { text: 'Is budget mein abhi koi product available nahi mila. Thoda higher budget try karo!', products: [], navPath: null };
+      }
+      return {
+        text: `Ye available products mile (${filtered.length} total). Kisi ko add karne ke liye bolo: **"Add [Product Name] to cart"**!`,
+        products: shown,
+        navPath: null,
+      };
+    }
+
+    return {
+      text: 'Guest mode active hai! Aap products search kar sakte ho aur guest cart mein add kar sakte ho. Full AI orders aur tracking ke liye sign in karo.',
+      products: [],
+      navPath: null,
+    };
   };
 
   const getToken = async () => {
@@ -558,7 +697,7 @@
     if (open) {
       loadPersistedHistory();
       loadCatalog();
-      getToken();
+      if (IS_AUTH) getToken();
       setTimeout(() => input && input.focus(), 50);
     } else {
       stopAllVoice({ exitLive: true });
@@ -587,6 +726,36 @@
     const typingRow = appendTyping();
 
     try {
+      if (!IS_AUTH) {
+        const reply = await handleGuestTurn(cleanText);
+        typingRow.remove();
+        const row = appendBubble('bot', reply.text, reply.navPath || null, reply.products || [], !!reply.isError);
+        if (reply.loginUrl) {
+          const pill = document.createElement('a');
+          pill.href = reply.loginUrl;
+          pill.className = 'vv-nav-pill';
+          pill.innerHTML = '<i class="bi bi-person-check" aria-hidden="true"></i> Sign In';
+          row.appendChild(pill);
+        }
+        saveMessageToDb({ role: 'assistant', content: reply.text, products: reply.products || [], nav_path: reply.navPath || null, is_error: !!reply.isError });
+        if (reply.navPath && reply.navPath.startsWith('/')) {
+          const current = window.location.pathname + window.location.search;
+          if (current !== reply.navPath && current !== reply.navPath.replace(/\/$/, '')) {
+            sessionStorage.setItem(OPEN_KEY, '1');
+            setTimeout(() => { window.location.href = reply.navPath; }, 850);
+            return;
+          }
+        }
+        if (fromVoice || isLiveMode) {
+          speakText(reply.text, () => {
+            if (isLiveMode && !panel.hidden && !isBusy) {
+              resumeTimer = setTimeout(startListening, 450);
+            }
+          });
+        }
+        return;
+      }
+
       const token = await getToken();
       if (!token) {
         typingRow.remove();
@@ -705,13 +874,17 @@
   clearBtn.addEventListener('click', async () => {
     if (isBusy) return;
     stopAllVoice({ exitLive: true });
-    try {
-      await fetch(HISTORY_URL, {
-        method: 'DELETE',
-        credentials: 'same-origin',
-        headers: { 'X-CSRFToken': getCsrf() },
-      });
-    } catch {}
+    if (IS_AUTH) {
+      try {
+        await fetch(HISTORY_URL, {
+          method: 'DELETE',
+          credentials: 'same-origin',
+          headers: { 'X-CSRFToken': getCsrf() },
+        });
+      } catch {}
+    } else {
+      sessionStorage.removeItem(GUEST_HIST_KEY);
+    }
     activeSessionId = '';
     sessionStorage.removeItem(SESS_KEY);
     body.querySelectorAll('.vv-msg').forEach((el) => el.remove());
