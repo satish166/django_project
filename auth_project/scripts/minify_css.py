@@ -5,7 +5,7 @@ from pathlib import Path
 import re
 
 CSS_DIR = Path(__file__).resolve().parent.parent / "static" / "css"
-FILES = ["auth.css", "plp.css", "visual_search.css"]
+FILES = ["auth.css", "plp.css", "visual_search.css", "n8n_chat_widget.css"]
 
 TOKEN_RE = re.compile(
     r'("(?:\\.|[^"\\])*"|\'(?:\\.|[^\'\\])*\'|/\*[\s\S]*?\*/|url\((?:\\.|[^)])*\))',
