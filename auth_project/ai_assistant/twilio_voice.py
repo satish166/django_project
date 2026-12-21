@@ -2,6 +2,7 @@ import base64
 import hashlib
 import hmac
 import json
+import logging
 import re
 import urllib.error
 import urllib.parse
@@ -9,6 +10,8 @@ import urllib.request
 from xml.sax.saxutils import escape
 
 from django.conf import settings
+
+logger = logging.getLogger('django.request')
 
 
 class TwilioCallError(Exception):
@@ -60,9 +63,15 @@ def verify_twilio_signature(request) -> bool:
     """Verify Twilio X-Twilio-Signature (HMAC-SHA1) over callback URL + POST params."""
     token = (getattr(settings, 'TWILIO_AUTH_TOKEN', '') or '').strip()
     if not token:
+        logger.warning('Twilio signature check failed: TWILIO_AUTH_TOKEN missing')
         return False
     provided = (request.META.get('HTTP_X_TWILIO_SIGNATURE') or '').strip()
     if not provided:
+        logger.warning(
+            'Twilio signature check failed: X-Twilio-Signature header missing (method=%s path=%s)',
+            request.method,
+            request.get_full_path(),
+        )
         return False
 
     params = request.POST if request.method == 'POST' else {}
@@ -79,10 +88,12 @@ def verify_twilio_signature(request) -> bool:
         if hmac.compare_digest(provided, expected):
             return True
 
-    print(
-        f'[TwilioSigMismatch] method={request.method} urls={candidate_urls} '
-        f'post_keys={sorted(params.keys())} content_type={request.META.get("CONTENT_TYPE", "")}',
-        flush=True,
+    logger.warning(
+        'Twilio signature mismatch: method=%s urls=%s post_keys=%s content_type=%s',
+        request.method,
+        candidate_urls,
+        sorted(params.keys()),
+        request.META.get('CONTENT_TYPE', ''),
     )
     return False
 
