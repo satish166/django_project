@@ -915,3 +915,11 @@ class AgentAPITests(TestCase):
         self.assertIn(order.id, summary_final['completed'])
         order.refresh_from_db()
         self.assertEqual(order.status, Order.STATUS_COMPLETED)
+
+        # Verify lifecycle emails were sent for confirmed, shipped (with 4-digit code), delivered, completed
+        from django.core import mail
+        subjects = [m.subject for m in mail.outbox if order.order_number in m.subject]
+        self.assertTrue(any('Confirmed' in s for s in subjects))
+        self.assertTrue(any(f'Code: {code}' in s for s in subjects))
+        self.assertTrue(any('Delivered' in s for s in subjects))
+        self.assertTrue(any('Completed' in s for s in subjects))

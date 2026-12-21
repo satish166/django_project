@@ -68,6 +68,7 @@ class OrderAdmin(admin.ModelAdmin):
         'mark_shipped_action',
         'mark_delivered_action',
         'mark_completed_action',
+        'send_delivery_email_action',
         'trigger_twilio_delivery_call_action',
     )
 
@@ -88,6 +89,11 @@ class OrderAdmin(admin.ModelAdmin):
                 order.delivered_at = now
                 update_fields.append('delivered_at')
             order.save(update_fields=update_fields)
+            try:
+                from products_app.services.order_lifecycle import send_order_lifecycle_email
+                send_order_lifecycle_email(order, new_status)
+            except Exception:
+                pass
             updated += 1
         if updated:
             self.message_user(
@@ -117,6 +123,44 @@ class OrderAdmin(admin.ModelAdmin):
     @admin.action(description='Mark selected orders as Completed')
     def mark_completed_action(self, request, queryset):
         self._bulk_update_status(request, queryset, Order.STATUS_COMPLETED, 'Completed')
+
+    @admin.action(description='Send Delivery / Status Notification Email')
+    def send_delivery_email_action(self, request, queryset):
+        from ai_assistant.models import AgentAuditLog
+        from products_app.services.order_lifecycle import send_order_lifecycle_email
+
+        sent = 0
+        for order in queryset.select_related('user')[:25]:
+            recipient = (getattr(order.user, 'email', '') or '').strip() if order.user_id else ''
+            if not recipient:
+                self.message_user(
+                    request,
+                    f'Order {order.order_number}: customer email not found.',
+                    level=messages.WARNING,
+                )
+                continue
+            try:
+                if send_order_lifecycle_email(order, order.status):
+                    AgentAuditLog.objects.create(
+                        actor=request.user,
+                        action='delivery_email_sent',
+                        object_id=str(order.id),
+                        before_json={'status': order.status},
+                        after_json={'to': recipient, 'event': order.status},
+                    )
+                    sent += 1
+            except Exception as exc:
+                self.message_user(
+                    request,
+                    f'Order {order.order_number}: email failed ({exc})',
+                    level=messages.ERROR,
+                )
+        if sent:
+            self.message_user(
+                request,
+                f'Sent {sent} order notification email(s).',
+                level=messages.SUCCESS,
+            )
 
     @admin.action(description='Place Twilio Delivery Confirmation Call')
     def trigger_twilio_delivery_call_action(self, request, queryset):

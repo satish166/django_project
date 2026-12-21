@@ -5,6 +5,7 @@ import hmac
 from datetime import timedelta
 
 from django.conf import settings
+from django.core.mail import send_mail
 from django.db import transaction
 from django.utils import timezone
 
@@ -13,6 +14,7 @@ from products_app.models import Order
 
 DELIVERY_CALL_MARKER = '[Delivery Call]'
 DELIVERY_VERIFIED_MARKER = '[Delivery Verified]'
+DELIVERY_EMAIL_MARKER = '[Delivery Email]'
 
 
 def generate_delivery_code(order: Order) -> str:
@@ -52,11 +54,85 @@ class DeliveryVerificationError(Exception):
         self.status_code = status_code
 
 
+def send_order_lifecycle_email(order: Order, event: str) -> bool:
+    """Send a customer email notification for order lifecycle milestones."""
+    recipient = (getattr(order.user, 'email', '') or '').strip() if order.user_id else ''
+    if not recipient:
+        return False
+
+    customer_name = (order.shipping_name or getattr(order.user, 'full_name', '') or 'Customer').strip()
+    order_num = order.order_number
+    from_email = (
+        (getattr(settings, 'DEFAULT_FROM_EMAIL', '') or '').strip()
+        or (getattr(settings, 'EMAIL_HOST_USER', '') or '').strip()
+        or 'noreply@vervestore.local'
+    )
+
+    if event == Order.STATUS_CONFIRMED:
+        subject = f'Verve Store — Order #{order_num} Confirmed'
+        body = (
+            f'Hi {customer_name},\n\n'
+            f'Your Verve Store order #{order_num} has been confirmed and is being prepared for dispatch.\n'
+            f'Total Amount: Rs. {order.total_amount} ({order.payment_method.upper()})\n\n'
+            'Thank you for shopping with Verve Store!'
+        )
+    elif event == Order.STATUS_SHIPPED:
+        code = generate_delivery_code(order)
+        eta_text = order.estimated_delivery_date.strftime('%d %b %Y') if order.estimated_delivery_date else 'Soon'
+        cod_line = (
+            f'Please keep Rs. {order.total_amount} ready for Cash on Delivery.\n'
+            if order.payment_method == Order.PAYMENT_COD
+            else ''
+        )
+        subject = f'Verve Store — Order #{order_num} Out for Delivery (Code: {code})'
+        body = (
+            f'Hi {customer_name},\n\n'
+            f'Great news! Your Verve Store order #{order_num} has been shipped and is Out for Delivery.\n'
+            f'Estimated Delivery: {eta_text}\n'
+            f'Delivery Verification Code: {code}\n'
+            f'{cod_line}'
+            'Please share this 4-digit code with the delivery agent when your order arrives.\n\n'
+            'Thank you for shopping with Verve Store!'
+        )
+    elif event == Order.STATUS_DELIVERED:
+        subject = f'Verve Store — Order #{order_num} Delivered'
+        body = (
+            f'Hi {customer_name},\n\n'
+            f'Your Verve Store order #{order_num} has been delivered and verified.\n'
+            'We hope you love your purchase!\n\n'
+            'Verve Store'
+        )
+    elif event == Order.STATUS_COMPLETED:
+        subject = f'Verve Store — Order #{order_num} Completed'
+        body = (
+            f'Hi {customer_name},\n\n'
+            f'Your Verve Store order #{order_num} is now marked as completed.\n'
+            'Thank you for shopping with Verve Store!'
+        )
+    else:
+        subject = f'Verve Store — Order #{order_num} Update ({order.get_status_display()})'
+        body = (
+            f'Hi {customer_name},\n\n'
+            f'Your Verve Store order #{order_num} status is now: {order.get_status_display()}.\n\n'
+            'Verve Store'
+        )
+
+    send_mail(
+        subject=subject,
+        message=body,
+        from_email=from_email,
+        recipient_list=[recipient],
+        fail_silently=False,
+    )
+    return True
+
+
 def complete_delivery_with_code(
     order_id: int,
     raw_code: str | int | None,
     *,
     actor_label: str = '',
+    send_email: bool = True,
 ) -> Order:
     """Verify the 4-digit delivery code and mark a shipped order as delivered."""
     with transaction.atomic():
@@ -87,16 +163,22 @@ def complete_delivery_with_code(
             f'{DELIVERY_VERIFIED_MARKER} Code verified{actor_suffix} at {now.strftime("%Y-%m-%d %H:%M UTC")}.',
         )
         order.save(update_fields=['status', 'delivered_at', 'order_notes', 'updated_at'])
-        return order
+
+    if send_email:
+        try:
+            send_order_lifecycle_email(order, Order.STATUS_DELIVERED)
+        except Exception:
+            pass
+    return order
 
 
-def advance_order_lifecycle(now=None, *, trigger_calls: bool = False) -> dict:
+def advance_order_lifecycle(now=None, *, trigger_calls: bool = False, send_emails: bool = True) -> dict:
     """
     Advance eligible orders through:
       pending -> confirmed (>= 1h)
       confirmed -> shipped (>= 24h or estimated_delivery_date <= today + 1 day)
-      shipped (delivery day) -> optional Twilio confirmation call if not yet called
       delivered -> completed (>= 24h after delivered_at)
+    Sends customer email notifications on each transition when send_emails=True.
     """
     current_time = now or timezone.now()
     today = timezone.localdate(current_time) if timezone.is_aware(current_time) else current_time.date()
@@ -104,6 +186,8 @@ def advance_order_lifecycle(now=None, *, trigger_calls: bool = False) -> dict:
     confirmed_ids: list[int] = []
     shipped_ids: list[int] = []
     completed_ids: list[int] = []
+    emails_sent_ids: list[int] = []
+    email_errors: list[dict] = []
     call_triggered_ids: list[int] = []
     call_errors: list[dict] = []
 
@@ -119,6 +203,9 @@ def advance_order_lifecycle(now=None, *, trigger_calls: bool = False) -> dict:
     )
 
     for order_id in candidate_ids:
+        transitioned_event: str | None = None
+        transitioned_order: Order | None = None
+
         with transaction.atomic():
             order = Order.objects.select_for_update().filter(pk=order_id).first()
             if order is None:
@@ -133,6 +220,8 @@ def advance_order_lifecycle(now=None, *, trigger_calls: bool = False) -> dict:
                     )
                     order.save(update_fields=['status', 'order_notes', 'updated_at'])
                     confirmed_ids.append(order.id)
+                    transitioned_event = Order.STATUS_CONFIRMED
+                    transitioned_order = order
 
             elif order.status == Order.STATUS_CONFIRMED:
                 due_soon = (
@@ -147,6 +236,8 @@ def advance_order_lifecycle(now=None, *, trigger_calls: bool = False) -> dict:
                     )
                     order.save(update_fields=['status', 'order_notes', 'updated_at'])
                     shipped_ids.append(order.id)
+                    transitioned_event = Order.STATUS_SHIPPED
+                    transitioned_order = order
 
             elif order.status == Order.STATUS_DELIVERED:
                 delivered_ref = order.delivered_at or order.updated_at
@@ -158,6 +249,15 @@ def advance_order_lifecycle(now=None, *, trigger_calls: bool = False) -> dict:
                     )
                     order.save(update_fields=['status', 'order_notes', 'updated_at'])
                     completed_ids.append(order.id)
+                    transitioned_event = Order.STATUS_COMPLETED
+                    transitioned_order = order
+
+        if send_emails and transitioned_order is not None and transitioned_event is not None:
+            try:
+                if send_order_lifecycle_email(transitioned_order, transitioned_event):
+                    emails_sent_ids.append(transitioned_order.id)
+            except Exception as exc:
+                email_errors.append({'order_id': transitioned_order.id, 'error': str(exc)})
 
         if trigger_calls:
             order = Order.objects.filter(pk=order_id, status=Order.STATUS_SHIPPED).first()
@@ -188,12 +288,16 @@ def advance_order_lifecycle(now=None, *, trigger_calls: bool = False) -> dict:
         'confirmed': confirmed_ids,
         'shipped': shipped_ids,
         'completed': completed_ids,
+        'emails_sent': emails_sent_ids,
+        'email_errors': email_errors,
         'calls_triggered': call_triggered_ids,
         'call_errors': call_errors,
         'counts': {
             'confirmed': len(confirmed_ids),
             'shipped': len(shipped_ids),
             'completed': len(completed_ids),
+            'emails_sent': len(emails_sent_ids),
+            'email_errors': len(email_errors),
             'calls_triggered': len(call_triggered_ids),
             'call_errors': len(call_errors),
         },
