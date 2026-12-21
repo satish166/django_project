@@ -123,7 +123,7 @@ class OrderAdmin(admin.ModelAdmin):
         from ai_assistant.models import AgentAuditLog
         from ai_assistant.twilio_voice import (
             TwilioCallError,
-            build_public_url,
+            build_signed_public_url,
             normalize_phone_e164,
             trigger_twilio_call,
         )
@@ -140,7 +140,7 @@ class OrderAdmin(admin.ModelAdmin):
                     level=messages.WARNING,
                 )
                 continue
-            twiml_url = build_public_url(request, reverse('agent-twilio-voice', args=[order.id]))
+            twiml_url = build_signed_public_url(request, reverse('agent-twilio-voice', args=[order.id]))
             try:
                 call_data = trigger_twilio_call(to_number, twiml_url)
                 AgentAuditLog.objects.create(

@@ -751,6 +751,13 @@ class AgentAPITests(TestCase):
             self.assertEqual(self.client.post(voice_path).status_code, 403)
             self.assertEqual(self.client.post(dtmf_path, {'Digits': '1'}).status_code, 403)
 
+            # Signed ?sig= query token (used when Twilio Trial omits X-Twilio-Signature) -> 200
+            from ai_assistant.twilio_voice import compute_twilio_url_token
+            voice_sig = compute_twilio_url_token(voice_path)
+            v_trial = self.client.post(f'{voice_path}?sig={voice_sig}')
+            self.assertEqual(v_trial.status_code, 200)
+            self.assertIn(b'<Gather', v_trial.content)
+
             def _sign(full_url: str, params: dict) -> str:
                 msg = full_url + ''.join(f'{k}{params[k]}' for k in sorted(params.keys()))
                 sig = hmac.new(b'twilio_test_secret_token', msg.encode('utf-8'), hashlib.sha1).digest()

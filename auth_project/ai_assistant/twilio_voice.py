@@ -59,16 +59,43 @@ def build_public_url(request, path: str) -> str:
     return request.build_absolute_uri(path)
 
 
+def compute_twilio_url_token(path: str) -> str:
+    """Compute a per-path HMAC-SHA256 query token for Twilio Trial webhook verification."""
+    token = (getattr(settings, 'TWILIO_AUTH_TOKEN', '') or '').strip()
+    if not token:
+        return ''
+    return hmac.new(
+        token.encode('utf-8'),
+        f'twilio-webhook:{path}'.encode('utf-8'),
+        hashlib.sha256,
+    ).hexdigest()[:24]
+
+
+def build_signed_public_url(request, path: str) -> str:
+    """Build external HTTPS URL with a signed ?sig= token for Twilio Trial compatibility."""
+    url = build_public_url(request, path)
+    sig = compute_twilio_url_token(path)
+    if not sig:
+        return url
+    sep = '&' if '?' in url else '?'
+    return f'{url}{sep}sig={sig}'
+
+
 def verify_twilio_signature(request) -> bool:
-    """Verify Twilio X-Twilio-Signature (HMAC-SHA1) over callback URL + POST params."""
+    """Verify Twilio X-Twilio-Signature header, or signed ?sig= token when header is omitted on Trial."""
     token = (getattr(settings, 'TWILIO_AUTH_TOKEN', '') or '').strip()
     if not token:
         logger.warning('Twilio signature check failed: TWILIO_AUTH_TOKEN missing')
         return False
+
     provided = (request.META.get('HTTP_X_TWILIO_SIGNATURE') or '').strip()
     if not provided:
+        query_sig = (request.GET.get('sig') or '').strip()
+        expected_sig = compute_twilio_url_token(request.path)
+        if query_sig and expected_sig and hmac.compare_digest(query_sig, expected_sig):
+            return True
         logger.warning(
-            'Twilio signature check failed: X-Twilio-Signature header missing (method=%s path=%s)',
+            'Twilio signature check failed: X-Twilio-Signature header missing and ?sig invalid/absent (method=%s path=%s)',
             request.method,
             request.get_full_path(),
         )

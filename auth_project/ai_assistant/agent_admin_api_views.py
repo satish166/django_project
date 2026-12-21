@@ -32,7 +32,7 @@ from .twilio_voice import (
     TwilioCallError,
     build_delivery_twiml,
     build_dtmf_response_twiml,
-    build_public_url,
+    build_signed_public_url,
     normalize_phone_e164,
     trigger_twilio_call,
     verify_twilio_signature,
@@ -667,7 +667,7 @@ class AdminTriggerDeliveryCallAPI(AgentAdminAPIView):
         if not to_number:
             return agent_error('invalid_phone', 'Order does not have a valid phone number.', status=400)
 
-        twiml_url = build_public_url(request, reverse('agent-twilio-voice', args=[order.id]))
+        twiml_url = build_signed_public_url(request, reverse('agent-twilio-voice', args=[order.id]))
         try:
             call_data = trigger_twilio_call(to_number, twiml_url)
         except RuntimeError as exc:
@@ -705,7 +705,7 @@ def twilio_delivery_voice_webhook(request, order_id):
             content_type='application/xml',
         )
 
-    gather_url = build_public_url(request, reverse('agent-twilio-dtmf', args=[order.id]))
+    gather_url = build_signed_public_url(request, reverse('agent-twilio-dtmf', args=[order.id]))
     return HttpResponse(build_delivery_twiml(order, gather_url), content_type='application/xml')
 
 
