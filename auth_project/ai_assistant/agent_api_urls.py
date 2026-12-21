@@ -27,4 +27,9 @@ urlpatterns = [
     path('admin/reports/low-stock/', admin_views.AdminLowStockReportAPI.as_view(), name='agent-admin-low-stock'),
     path('admin/reports/cod-risk/', admin_views.AdminCodRiskReportAPI.as_view(), name='agent-admin-cod-risk'),
     path('admin/trending/refresh/', admin_views.AdminTrendingRefreshAPI.as_view(), name='agent-admin-trending-refresh'),
+    # Delivery-day Twilio voice calls + webhooks
+    path('admin/orders/due-today/', admin_views.AdminOrdersDueTodayAPI.as_view(), name='agent-admin-orders-due-today'),
+    path('admin/orders/<int:order_id>/delivery-call/', admin_views.AdminTriggerDeliveryCallAPI.as_view(), name='agent-admin-delivery-call'),
+    path('twilio/voice/<int:order_id>/', admin_views.twilio_delivery_voice_webhook, name='agent-twilio-voice'),
+    path('twilio/dtmf/<int:order_id>/', admin_views.twilio_delivery_dtmf_webhook, name='agent-twilio-dtmf'),
 ]
