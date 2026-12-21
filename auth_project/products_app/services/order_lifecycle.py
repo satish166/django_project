@@ -12,9 +12,8 @@ from django.utils import timezone
 from products_app.models import Order
 
 
-DELIVERY_CALL_MARKER = '[Delivery Call]'
 DELIVERY_VERIFIED_MARKER = '[Delivery Verified]'
-DELIVERY_EMAIL_MARKER = '[Delivery Email]'
+OUT_FOR_DELIVERY_MSG_MARKER = '[Out-for-Delivery Msg]'
 
 
 def generate_delivery_code(order: Order) -> str:
@@ -52,6 +51,16 @@ class DeliveryVerificationError(Exception):
         self.code = code
         self.message = message
         self.status_code = status_code
+
+
+def format_out_for_delivery_message(order: Order) -> str:
+    """Return a concise customer-facing Out for Delivery text message with 4-digit code."""
+    code = generate_delivery_code(order)
+    cod_note = f' Keep Rs. {order.total_amount} ready for COD.' if order.payment_method == Order.PAYMENT_COD else ''
+    return (
+        f'Verve Store: Your order #{order.order_number} is Out for Delivery today. '
+        f'Share 4-digit code {code} with the delivery agent.{cod_note}'
+    )
 
 
 def send_order_lifecycle_email(order: Order, event: str) -> bool:
@@ -172,13 +181,13 @@ def complete_delivery_with_code(
     return order
 
 
-def advance_order_lifecycle(now=None, *, trigger_calls: bool = False, send_emails: bool = True) -> dict:
+def advance_order_lifecycle(now=None, *, send_emails: bool = True) -> dict:
     """
     Advance eligible orders through:
       pending -> confirmed (>= 1h)
       confirmed -> shipped (>= 24h or estimated_delivery_date <= today + 1 day)
       delivered -> completed (>= 24h after delivered_at)
-    Sends customer email notifications on each transition when send_emails=True.
+    Sends customer email notifications and records Out-for-Delivery text message on shipped.
     """
     current_time = now or timezone.now()
     today = timezone.localdate(current_time) if timezone.is_aware(current_time) else current_time.date()
@@ -188,15 +197,13 @@ def advance_order_lifecycle(now=None, *, trigger_calls: bool = False, send_email
     completed_ids: list[int] = []
     emails_sent_ids: list[int] = []
     email_errors: list[dict] = []
-    call_triggered_ids: list[int] = []
-    call_errors: list[dict] = []
+    out_for_delivery_messages: list[dict] = []
 
     candidate_ids = list(
         Order.objects.filter(
             status__in=[
                 Order.STATUS_PENDING,
                 Order.STATUS_CONFIRMED,
-                Order.STATUS_SHIPPED,
                 Order.STATUS_DELIVERED,
             ]
         ).values_list('id', flat=True)
@@ -230,12 +237,23 @@ def advance_order_lifecycle(now=None, *, trigger_calls: bool = False, send_email
                 )
                 if (current_time - order.created_at >= timedelta(hours=24)) or due_soon:
                     order.status = Order.STATUS_SHIPPED
+                    text_msg = format_out_for_delivery_message(order)
                     order.order_notes = _append_note(
                         order.order_notes,
                         f'[Auto-Progress] Order shipped & out for delivery at {current_time.strftime("%Y-%m-%d %H:%M UTC")}.',
                     )
+                    order.order_notes = _append_note(
+                        order.order_notes,
+                        f'{OUT_FOR_DELIVERY_MSG_MARKER} {text_msg}',
+                    )
                     order.save(update_fields=['status', 'order_notes', 'updated_at'])
                     shipped_ids.append(order.id)
+                    out_for_delivery_messages.append({
+                        'order_id': order.id,
+                        'order_number': order.order_number,
+                        'phone': order.shipping_phone,
+                        'message': text_msg,
+                    })
                     transitioned_event = Order.STATUS_SHIPPED
                     transitioned_order = order
 
@@ -259,30 +277,6 @@ def advance_order_lifecycle(now=None, *, trigger_calls: bool = False, send_email
             except Exception as exc:
                 email_errors.append({'order_id': transitioned_order.id, 'error': str(exc)})
 
-        if trigger_calls:
-            order = Order.objects.filter(pk=order_id, status=Order.STATUS_SHIPPED).first()
-            if (
-                order is not None
-                and order.estimated_delivery_date is not None
-                and order.estimated_delivery_date <= today
-                and DELIVERY_CALL_MARKER not in (order.order_notes or '')
-            ):
-                try:
-                    from ai_assistant.twilio_voice import trigger_delivery_confirmation_call
-
-                    result = trigger_delivery_confirmation_call(order)
-                    with transaction.atomic():
-                        locked = Order.objects.select_for_update().filter(pk=order.id).first()
-                        if locked is not None and DELIVERY_CALL_MARKER not in (locked.order_notes or ''):
-                            locked.order_notes = _append_note(
-                                locked.order_notes,
-                                f'{DELIVERY_CALL_MARKER} Triggered CallSid={result.get("call_sid", "")}.',
-                            )
-                            locked.save(update_fields=['order_notes', 'updated_at'])
-                    call_triggered_ids.append(order.id)
-                except Exception as exc:
-                    call_errors.append({'order_id': order.id, 'error': str(exc)})
-
     return {
         'checked_at': current_time.isoformat(),
         'confirmed': confirmed_ids,
@@ -290,15 +284,13 @@ def advance_order_lifecycle(now=None, *, trigger_calls: bool = False, send_email
         'completed': completed_ids,
         'emails_sent': emails_sent_ids,
         'email_errors': email_errors,
-        'calls_triggered': call_triggered_ids,
-        'call_errors': call_errors,
+        'out_for_delivery_messages': out_for_delivery_messages,
         'counts': {
             'confirmed': len(confirmed_ids),
             'shipped': len(shipped_ids),
             'completed': len(completed_ids),
             'emails_sent': len(emails_sent_ids),
             'email_errors': len(email_errors),
-            'calls_triggered': len(call_triggered_ids),
-            'call_errors': len(call_errors),
+            'messages_created': len(out_for_delivery_messages),
         },
     }

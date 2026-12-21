@@ -28,15 +28,6 @@ from products_app.services.trending_service import refresh_trending_products
 from .agent_api_views import AgentAPIView, _is_strict_int, _money
 from .agent_auth import agent_error
 from .models import AgentAuditLog, AgentIdempotencyKey
-from .twilio_voice import (
-    TwilioCallError,
-    build_delivery_twiml,
-    build_dtmf_response_twiml,
-    build_signed_public_url,
-    normalize_phone_e164,
-    trigger_twilio_call,
-    verify_twilio_signature,
-)
 
 LOW_STOCK_DEFAULT = getattr(settings, 'AGENT_LOW_STOCK_THRESHOLD', 5)
 IDEMPOTENCY_TTL_HOURS = 24
@@ -619,147 +610,6 @@ class AdminTrendingRefreshAPI(AgentAdminAPIView):
         })
 
 
-# --- 10. Delivery-Day Orders & Twilio Voice Call Demo ---
-
-class AdminOrdersDueTodayAPI(AgentAdminAPIView):
-    def get(self, request):
-        today = timezone.localdate()
-        all_active = (request.GET.get('all_active') or '').strip().lower() in {'1', 'true', 'yes'}
-        qs = Order.objects.filter(
-            status__in=[Order.STATUS_PENDING, Order.STATUS_CONFIRMED, Order.STATUS_SHIPPED]
-        ).order_by('-id')
-        if not all_active:
-            qs = qs.filter(estimated_delivery_date=today)
-
-        orders = [
-            {
-                'order_id': o.id,
-                'order_number': o.order_number,
-                'status': o.status,
-                'payment_method': o.payment_method,
-                'total_amount': _money(o.total_amount),
-                'estimated_delivery_date': (
-                    o.estimated_delivery_date.isoformat() if o.estimated_delivery_date else None
-                ),
-                'shipping_name': o.shipping_name,
-                'phone_e164': normalize_phone_e164(o.shipping_phone),
-            }
-            for o in qs[:50]
-        ]
-        return Response({'ok': True, 'date': today.isoformat(), 'count': len(orders), 'orders': orders})
-
-
-class AdminTriggerDeliveryCallAPI(AgentAdminAPIView):
-    def post(self, request, order_id):
-        order = Order.objects.filter(pk=order_id).first()
-        if order is None:
-            return agent_error('not_found', 'Order not found.', status=404)
-        if order.status in {Order.STATUS_DELIVERED, Order.STATUS_COMPLETED, Order.STATUS_CANCELLED}:
-            return agent_error(
-                'order_not_callable',
-                f'Cannot place a delivery confirmation call for a {order.status} order.',
-                status=409,
-            )
-
-        data = request.data if isinstance(request.data, dict) else {}
-        raw_phone = data.get('to_phone') or order.shipping_phone
-        to_number = normalize_phone_e164(raw_phone)
-        if not to_number:
-            return agent_error('invalid_phone', 'Order does not have a valid phone number.', status=400)
-
-        twiml_url = build_signed_public_url(request, reverse('agent-twilio-voice', args=[order.id]))
-        try:
-            call_data = trigger_twilio_call(to_number, twiml_url)
-        except RuntimeError as exc:
-            return agent_error('not_configured', str(exc), status=503)
-        except TwilioCallError as exc:
-            return agent_error('twilio_error', str(exc), status=502)
-
-        AgentAuditLog.objects.create(
-            actor=request.user,
-            action='delivery_call_triggered',
-            object_id=str(order.id),
-            before_json={'status': order.status},
-            after_json={'call_sid': call_data.get('sid', ''), 'to': to_number},
-        )
-        return Response({
-            'ok': True,
-            'order_id': order.id,
-            'order_number': order.order_number,
-            'call_sid': call_data.get('sid', ''),
-            'status': call_data.get('status', 'queued'),
-            'to': to_number,
-        })
-
-
-@csrf_exempt
-def twilio_delivery_voice_webhook(request, order_id):
-    """Serve TwiML greeting and Gather DTMF (1=confirm, 2=reschedule) for Twilio."""
-    if not verify_twilio_signature(request):
-        return HttpResponse('Forbidden', status=403)
-
-    order = Order.objects.filter(pk=order_id).first()
-    if order is None:
-        return HttpResponse(
-            '<?xml version="1.0" encoding="UTF-8"?><Response><Say>Order not found. Goodbye.</Say></Response>',
-            content_type='application/xml',
-        )
-
-    gather_url = build_signed_public_url(request, reverse('agent-twilio-dtmf', args=[order.id]))
-    return HttpResponse(build_delivery_twiml(order, gather_url), content_type='application/xml')
-
-
-@csrf_exempt
-def twilio_delivery_dtmf_webhook(request, order_id):
-    """Handle customer DTMF keypress (1=confirm delivery, 2=reschedule +1 day)."""
-    if not verify_twilio_signature(request):
-        return HttpResponse('Forbidden', status=403)
-
-    digit = (request.POST.get('Digits') or '').strip()
-    with transaction.atomic():
-        order = Order.objects.select_for_update().filter(pk=order_id).first()
-        if order is None:
-            return HttpResponse(
-                '<?xml version="1.0" encoding="UTF-8"?><Response><Say>Order not found. Goodbye.</Say></Response>',
-                content_type='application/xml',
-            )
-
-        prev_status = order.status
-        prev_eta = order.estimated_delivery_date.isoformat() if order.estimated_delivery_date else None
-        update_fields = ['order_notes', 'updated_at']
-
-        if digit == '1':
-            if order.status == Order.STATUS_PENDING:
-                order.status = Order.STATUS_CONFIRMED
-                update_fields.append('status')
-            note = '[Delivery Call] Customer pressed 1: Confirmed delivery for today.'
-            order.order_notes = f'{order.order_notes}\n{note}' if order.order_notes else note
-            order.save(update_fields=update_fields)
-        elif digit == '2':
-            base_date = order.estimated_delivery_date or timezone.localdate()
-            order.estimated_delivery_date = base_date + timedelta(days=1)
-            update_fields.append('estimated_delivery_date')
-            note = f'[Delivery Call] Customer pressed 2: Rescheduled delivery to {order.estimated_delivery_date.isoformat()}.'
-            order.order_notes = f'{order.order_notes}\n{note}' if order.order_notes else note
-            order.save(update_fields=update_fields)
-
-        if digit in {'1', '2'}:
-            AgentAuditLog.objects.create(
-                actor=None,
-                action='delivery_call_dtmf',
-                object_id=str(order.id),
-                before_json={'status': prev_status, 'eta': prev_eta},
-                after_json={
-                    'status': order.status,
-                    'eta': order.estimated_delivery_date.isoformat() if order.estimated_delivery_date else None,
-                    'digit': digit,
-                },
-                reason=f'Twilio DTMF digit {digit}',
-            )
-
-    return HttpResponse(build_dtmf_response_twiml(digit, order), content_type='application/xml')
-
-
 class AdminVerifyDeliveryAPI(AgentAdminAPIView):
     def post(self, request, order_id: int):
         if request.data.get('confirmed') is not True:
@@ -838,22 +688,13 @@ def cron_advance_orders_view(request):
             status=401,
         )
 
-    trigger_calls = str(request.GET.get('trigger_calls', '')).strip().lower() in {'1', 'true', 'yes'}
-    if request.method == 'POST' and request.body:
-        try:
-            body = json.loads(request.body.decode('utf-8'))
-            if isinstance(body, dict) and 'trigger_calls' in body:
-                trigger_calls = bool(body.get('trigger_calls'))
-        except (ValueError, UnicodeDecodeError):
-            pass
-
-    summary = advance_order_lifecycle(trigger_calls=trigger_calls)
+    summary = advance_order_lifecycle()
     AgentAuditLog.objects.create(
         actor=None,
         action='cron_advance_orders',
         object_id='batch',
         before_json={},
         after_json=summary['counts'],
-        reason=f'Automated order lifecycle run (trigger_calls={trigger_calls})',
+        reason='Automated order lifecycle run',
     )
     return JsonResponse({'ok': True, **summary})

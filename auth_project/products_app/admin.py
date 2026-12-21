@@ -69,7 +69,6 @@ class OrderAdmin(admin.ModelAdmin):
         'mark_delivered_action',
         'mark_completed_action',
         'send_delivery_email_action',
-        'trigger_twilio_delivery_call_action',
     )
 
     def save_model(self, request, obj, form, change):
@@ -159,51 +158,6 @@ class OrderAdmin(admin.ModelAdmin):
             self.message_user(
                 request,
                 f'Sent {sent} order notification email(s).',
-                level=messages.SUCCESS,
-            )
-
-    @admin.action(description='Place Twilio Delivery Confirmation Call')
-    def trigger_twilio_delivery_call_action(self, request, queryset):
-        from ai_assistant.models import AgentAuditLog
-        from ai_assistant.twilio_voice import (
-            TwilioCallError,
-            build_signed_public_url,
-            normalize_phone_e164,
-            trigger_twilio_call,
-        )
-
-        called = 0
-        for order in queryset.exclude(
-            status__in=[Order.STATUS_DELIVERED, Order.STATUS_COMPLETED, Order.STATUS_CANCELLED]
-        )[:5]:
-            to_number = normalize_phone_e164(order.shipping_phone)
-            if not to_number:
-                self.message_user(
-                    request,
-                    f'Order {order.order_number}: invalid phone number.',
-                    level=messages.WARNING,
-                )
-                continue
-            twiml_url = build_signed_public_url(request, reverse('agent-twilio-voice', args=[order.id]))
-            try:
-                call_data = trigger_twilio_call(to_number, twiml_url)
-                AgentAuditLog.objects.create(
-                    actor=request.user,
-                    action='delivery_call_triggered',
-                    object_id=str(order.id),
-                    before_json={'status': order.status},
-                    after_json={'call_sid': call_data.get('sid', ''), 'to': to_number},
-                )
-                called += 1
-            except RuntimeError as exc:
-                self.message_user(request, str(exc), level=messages.ERROR)
-                return
-            except TwilioCallError as exc:
-                self.message_user(request, f'Order {order.order_number}: {exc}', level=messages.ERROR)
-        if called:
-            self.message_user(
-                request,
-                f'Placed {called} Twilio delivery confirmation call(s).',
                 level=messages.SUCCESS,
             )
 

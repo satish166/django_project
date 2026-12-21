@@ -686,115 +686,6 @@ class AgentAPITests(TestCase):
 
     # --- 7. Twilio Delivery-Day Voice Call & DTMF Webhooks ---
 
-    def test_twilio_delivery_call_and_dtmf_webhooks(self):
-        from datetime import timedelta
-        from unittest.mock import patch
-        from django.utils import timezone
-        from ai_assistant.twilio_voice import normalize_phone_e164
-
-        self.assertEqual(normalize_phone_e164('9876543210'), '+919876543210')
-        self.assertEqual(normalize_phone_e164('09876543210'), '+919876543210')
-        self.assertEqual(normalize_phone_e164('+91 98765-43210'), '+919876543210')
-
-        today = timezone.localdate()
-        order = Order.objects.create(
-            user=self.user_a,
-            order_number='VS-CALL-001',
-            status=Order.STATUS_PENDING,
-            payment_method=Order.PAYMENT_COD,
-            shipping_name='Asha K',
-            shipping_phone='9876543210',
-            shipping_address_line1='12 MG Road',
-            shipping_city='Chandigarh',
-            shipping_state='Chandigarh',
-            shipping_pincode='160017',
-            estimated_delivery_date=today,
-            total_amount=Decimal('1999.00'),
-        )
-
-        # Non-staff blocked
-        self.assertEqual(
-            self.client.get(reverse('agent-admin-orders-due-today'), **self._auth(self.token_a)).status_code,
-            403,
-        )
-
-        admin_tok, _ = issue_agent_jwt(self.admin)
-        due = self.client.get(reverse('agent-admin-orders-due-today'), **self._auth(admin_tok))
-        self.assertEqual(due.status_code, 200)
-        self.assertEqual(due.json()['count'], 1)
-        self.assertEqual(due.json()['orders'][0]['phone_e164'], '+919876543210')
-
-        # Unconfigured Twilio returns 503 safely
-        call_url = reverse('agent-admin-delivery-call', args=[order.id])
-        with override_settings(TWILIO_ACCOUNT_SID='', TWILIO_AUTH_TOKEN='', TWILIO_PHONE_NUMBER=''):
-            unconf = self._json_post(call_url, {}, admin_tok)
-        self.assertEqual(unconf.status_code, 503)
-
-        # Configured + mocked Twilio REST API succeeds
-        with override_settings(
-            TWILIO_ACCOUNT_SID='AC_TEST_123',
-            TWILIO_AUTH_TOKEN='twilio_test_secret_token',
-            TWILIO_PHONE_NUMBER='+15550001111',
-            TWILIO_WEBHOOK_BASE_URL='https://authproject-three.vercel.app',
-        ):
-            with patch(
-                'ai_assistant.agent_admin_api_views.trigger_twilio_call',
-                return_value={'sid': 'CA_TEST_999', 'status': 'queued'},
-            ):
-                ok_call = self._json_post(call_url, {}, admin_tok)
-            self.assertEqual(ok_call.status_code, 200)
-            self.assertEqual(ok_call.json()['call_sid'], 'CA_TEST_999')
-
-            # Missing/invalid Twilio signature -> 403
-            voice_path = reverse('agent-twilio-voice', args=[order.id])
-            dtmf_path = reverse('agent-twilio-dtmf', args=[order.id])
-            self.assertEqual(self.client.post(voice_path).status_code, 403)
-            self.assertEqual(self.client.post(dtmf_path, {'Digits': '1'}).status_code, 403)
-
-            # Signed ?sig= query token (used when Twilio Trial omits X-Twilio-Signature) -> 200
-            from ai_assistant.twilio_voice import compute_twilio_url_token
-            voice_sig = compute_twilio_url_token(voice_path)
-            v_trial = self.client.post(f'{voice_path}?sig={voice_sig}')
-            self.assertEqual(v_trial.status_code, 200)
-            self.assertIn(b'<Gather', v_trial.content)
-
-            def _sign(full_url: str, params: dict) -> str:
-                msg = full_url + ''.join(f'{k}{params[k]}' for k in sorted(params.keys()))
-                sig = hmac.new(b'twilio_test_secret_token', msg.encode('utf-8'), hashlib.sha1).digest()
-                return base64.b64encode(sig).decode('ascii')
-
-            # Valid signature on /voice/ returns TwiML <Gather>
-            v_res = self.client.post(
-                voice_path,
-                HTTP_X_TWILIO_SIGNATURE=_sign(f'https://authproject-three.vercel.app{voice_path}', {}),
-            )
-            self.assertEqual(v_res.status_code, 200)
-            self.assertIn(b'<Gather', v_res.content)
-
-            # DTMF 1 confirms pending order
-            d1_params = {'Digits': '1'}
-            d1_res = self.client.post(
-                dtmf_path,
-                d1_params,
-                HTTP_X_TWILIO_SIGNATURE=_sign(f'https://authproject-three.vercel.app{dtmf_path}', d1_params),
-            )
-            self.assertEqual(d1_res.status_code, 200)
-            self.assertIn(b'confirmed for today', d1_res.content)
-            order.refresh_from_db()
-            self.assertEqual(order.status, Order.STATUS_CONFIRMED)
-
-            # DTMF 2 reschedules ETA by +1 day
-            d2_params = {'Digits': '2'}
-            d2_res = self.client.post(
-                dtmf_path,
-                d2_params,
-                HTTP_X_TWILIO_SIGNATURE=_sign(f'https://authproject-three.vercel.app{dtmf_path}', d2_params),
-            )
-            self.assertEqual(d2_res.status_code, 200)
-            self.assertIn(b'rescheduled to tomorrow', d2_res.content)
-            order.refresh_from_db()
-            self.assertEqual(order.estimated_delivery_date, today + timedelta(days=1))
-
     def test_auto_order_lifecycle_and_delivery_code_verification(self):
         from datetime import timedelta
         from django.conf import settings
@@ -876,8 +767,11 @@ class AgentAPITests(TestCase):
         )
         self.assertEqual(cron_ok_2.status_code, 200)
         self.assertEqual(cron_ok_2.json()['counts']['shipped'], 1)
+        self.assertEqual(cron_ok_2.json()['counts']['messages_created'], 1)
+        self.assertIn(code, cron_ok_2.json()['out_for_delivery_messages'][0]['message'])
         order.refresh_from_db()
         self.assertEqual(order.status, Order.STATUS_SHIPPED)
+        self.assertIn('[Out-for-Delivery Msg]', order.order_notes)
 
         # Customer order detail page now shows the 4-digit Delivery Verification Code
         detail_shipped = self.client.get(f'/orders/{order.id}/')
