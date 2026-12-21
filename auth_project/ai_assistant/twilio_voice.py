@@ -65,12 +65,26 @@ def verify_twilio_signature(request) -> bool:
     if not provided:
         return False
 
-    url = build_public_url(request, request.get_full_path())
     params = request.POST if request.method == 'POST' else {}
-    data_str = url + ''.join(f'{k}{params[k]}' for k in sorted(params.keys()))
-    digest = hmac.new(token.encode('utf-8'), data_str.encode('utf-8'), hashlib.sha1).digest()
-    expected = base64.b64encode(digest).decode('ascii')
-    return hmac.compare_digest(provided, expected)
+    param_suffix = ''.join(f'{k}{params[k]}' for k in sorted(params.keys()))
+    candidate_urls = [build_public_url(request, request.get_full_path())]
+    abs_url = request.build_absolute_uri()
+    if abs_url not in candidate_urls:
+        candidate_urls.append(abs_url)
+
+    for url in candidate_urls:
+        data_str = url + param_suffix
+        digest = hmac.new(token.encode('utf-8'), data_str.encode('utf-8'), hashlib.sha1).digest()
+        expected = base64.b64encode(digest).decode('ascii')
+        if hmac.compare_digest(provided, expected):
+            return True
+
+    print(
+        f'[TwilioSigMismatch] method={request.method} urls={candidate_urls} '
+        f'post_keys={sorted(params.keys())} content_type={request.META.get("CONTENT_TYPE", "")}',
+        flush=True,
+    )
+    return False
 
 
 def build_delivery_twiml(order, gather_url: str) -> str:
