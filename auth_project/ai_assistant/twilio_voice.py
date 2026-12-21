@@ -123,7 +123,6 @@ def trigger_twilio_call(to_number: str, twiml_url: str, timeout: int = 15) -> di
         'To': to_number,
         'From': from_number,
         'Url': twiml_url,
-        'Method': 'POST',
     }).encode('utf-8')
     auth_b64 = base64.b64encode(f'{sid}:{token}'.encode('utf-8')).decode('ascii')
     req = urllib.request.Request(

@@ -726,7 +726,8 @@ class AgentAPITests(TestCase):
 
         # Unconfigured Twilio returns 503 safely
         call_url = reverse('agent-admin-delivery-call', args=[order.id])
-        unconf = self._json_post(call_url, {}, admin_tok)
+        with override_settings(TWILIO_ACCOUNT_SID='', TWILIO_AUTH_TOKEN='', TWILIO_PHONE_NUMBER=''):
+            unconf = self._json_post(call_url, {}, admin_tok)
         self.assertEqual(unconf.status_code, 503)
 
         # Configured + mocked Twilio REST API succeeds
