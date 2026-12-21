@@ -98,6 +98,15 @@
                     </div>
                 </div>
                 {% else %}
+                {% if order.status == 'shipped' and delivery_code %}
+                <div style="margin-bottom: 1rem; padding: 0.9rem 1.1rem; border-radius: 12px; border: 1px dashed #2563eb; background: #eff6ff; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.75rem;">
+                    <div>
+                        <div style="font-size: 0.78rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: #1d4ed8;">Out for Delivery · Delivery Verification Code</div>
+                        <div style="font-size: 0.88rem; color: #334155; margin-top: 0.15rem;">Share this 4-digit code with the delivery agent to complete your delivery.</div>
+                    </div>
+                    <div style="font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 1.45rem; font-weight: 800; letter-spacing: 0.22em; color: #0f172a; background: #ffffff; padding: 0.35rem 0.85rem; border-radius: 8px; border: 1px solid #bfdbfe;">{{ delivery_code }}</div>
+                </div>
+                {% endif %}
                 <ol class="order-tracker-timeline">
                     {% for step in order.tracking_steps %}
                     <li class="tracker-step {% if step.is_done %}is-done{% endif %} {% if step.is_current %}is-current{% endif %}">

@@ -786,3 +786,124 @@ class AgentAPITests(TestCase):
             self.assertIn(b'rescheduled to tomorrow', d2_res.content)
             order.refresh_from_db()
             self.assertEqual(order.estimated_delivery_date, today + timedelta(days=1))
+
+    def test_auto_order_lifecycle_and_delivery_code_verification(self):
+        from datetime import timedelta
+        from django.conf import settings
+        from django.utils import timezone
+        from products_app.services.order_lifecycle import (
+            advance_order_lifecycle,
+            generate_delivery_code,
+            verify_delivery_code,
+        )
+
+        User = get_user_model()
+        staff = User.objects.create_user(
+            username='staff_lifecycle',
+            email='staff_lifecycle@example.com',
+            password='Password123!',
+            is_staff=True,
+        )
+        customer = User.objects.create_user(
+            username='cust_lifecycle',
+            email='cust_lifecycle@example.com',
+            password='Password123!',
+        )
+        today = timezone.localdate()
+        order = Order.objects.create(
+            user=customer,
+            order_number='VS-LIFE-001',
+            total_amount=Decimal('1999.00'),
+            payment_method='cod',
+            status=Order.STATUS_PENDING,
+            shipping_name='Cust Lifecycle',
+            shipping_phone='9876543210',
+            shipping_address_line1='123 Test Street',
+            shipping_city='Mumbai',
+            shipping_state='Maharashtra',
+            shipping_pincode='400001',
+            estimated_delivery_date=today,
+        )
+        # Backdate created_at by 2 hours so pending -> confirmed triggers
+        Order.objects.filter(pk=order.pk).update(created_at=timezone.now() - timedelta(hours=2))
+        order.refresh_from_db()
+
+        code = generate_delivery_code(order)
+        self.assertEqual(len(code), 4)
+        self.assertTrue(code.isdigit())
+        self.assertTrue(verify_delivery_code(order, code))
+        self.assertFalse(verify_delivery_code(order, '0000' if code != '0000' else '9999'))
+
+        # Customer order detail page should NOT show delivery code while pending
+        self.client.force_login(customer)
+        detail_pending = self.client.get(f'/orders/{order.id}/')
+        self.assertEqual(detail_pending.status_code, 200)
+        self.assertNotIn(b'Delivery Verification Code', detail_pending.content)
+
+        # Cron endpoint rejects missing/wrong bearer token
+        unauth_cron = self.client.get('/api/agent/cron/advance-orders/')
+        self.assertEqual(unauth_cron.status_code, 401)
+
+        # Cron run 1: pending -> confirmed
+        cron_1 = self.client.get(
+            '/api/agent/cron/advance-orders/',
+            HTTP_AUTHORIZATION=f'Bearer {issue_agent_jwt(staff)[0]}',
+        )
+        # issue_agent_jwt is an Agent JWT, not AGENT_JWT_SECRET; should return 401
+        self.assertEqual(cron_1.status_code, 401)
+
+        cron_ok_1 = self.client.get(
+            '/api/agent/cron/advance-orders/',
+            HTTP_AUTHORIZATION=f'Bearer {TEST_JWT_SECRET}',
+        )
+        self.assertEqual(cron_ok_1.status_code, 200)
+        self.assertEqual(cron_ok_1.json()['counts']['confirmed'], 1)
+        order.refresh_from_db()
+        self.assertEqual(order.status, Order.STATUS_CONFIRMED)
+
+        # Cron run 2: confirmed -> shipped (ETA <= today + 1 day)
+        cron_ok_2 = self.client.get(
+            '/api/agent/cron/advance-orders/',
+            HTTP_AUTHORIZATION=f'Bearer {TEST_JWT_SECRET}',
+        )
+        self.assertEqual(cron_ok_2.status_code, 200)
+        self.assertEqual(cron_ok_2.json()['counts']['shipped'], 1)
+        order.refresh_from_db()
+        self.assertEqual(order.status, Order.STATUS_SHIPPED)
+
+        # Customer order detail page now shows the 4-digit Delivery Verification Code
+        detail_shipped = self.client.get(f'/orders/{order.id}/')
+        self.assertEqual(detail_shipped.status_code, 200)
+        self.assertIn(b'Delivery Verification Code', detail_shipped.content)
+        self.assertIn(code.encode('utf-8'), detail_shipped.content)
+
+        # Admin verify-delivery with wrong code returns 400
+        staff_token, _ = issue_agent_jwt(staff)
+        wrong_code = '0000' if code != '0000' else '9999'
+        bad_verify = self.client.post(
+            f'/api/agent/admin/orders/{order.id}/verify-delivery/',
+            data=json.dumps({'code': wrong_code, 'confirmed': True}),
+            content_type='application/json',
+            HTTP_AUTHORIZATION=f'Bearer {staff_token}',
+        )
+        self.assertEqual(bad_verify.status_code, 400)
+        self.assertEqual(bad_verify.json()['error']['code'], 'invalid_delivery_code')
+
+        # Admin verify-delivery with correct code marks order delivered
+        good_verify = self.client.post(
+            f'/api/agent/admin/orders/{order.id}/verify-delivery/',
+            data=json.dumps({'code': code, 'confirmed': True}),
+            content_type='application/json',
+            HTTP_AUTHORIZATION=f'Bearer {staff_token}',
+        )
+        self.assertEqual(good_verify.status_code, 200)
+        order.refresh_from_db()
+        self.assertEqual(order.status, Order.STATUS_DELIVERED)
+        self.assertIsNotNone(order.delivered_at)
+
+        # After 24h from delivered_at, advance_order_lifecycle marks order completed
+        Order.objects.filter(pk=order.pk).update(delivered_at=timezone.now() - timedelta(hours=25))
+        summary_final = advance_order_lifecycle()
+        self.assertIn(order.id, summary_final['completed'])
+        order.refresh_from_db()
+        self.assertEqual(order.status, Order.STATUS_COMPLETED)

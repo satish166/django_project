@@ -253,10 +253,15 @@ def order_detail_view(request, order_id):
         user=request.user,
     )
     addresses = list(Address.objects.filter(user=request.user))
+    delivery_code = ''
+    if order.status == Order.STATUS_SHIPPED:
+        from products_app.services.order_lifecycle import generate_delivery_code
+        delivery_code = generate_delivery_code(order)
     context.update({
         'order': order,
         'order_items': list(order.items.select_related('product')),
         'addresses': addresses,
+        'delivery_code': delivery_code,
     })
     return render(request, 'products/order_detail.html', context)
 

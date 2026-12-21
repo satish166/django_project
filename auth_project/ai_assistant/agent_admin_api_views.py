@@ -1,13 +1,15 @@
 from datetime import datetime, timedelta
 from decimal import Decimal, InvalidOperation
 import hashlib
+import hmac
 import json
+import os
 
 from django.conf import settings
 from django.core.cache import cache
 from django.db import IntegrityError, transaction
 from django.db.models import Q
-from django.http import HttpResponse
+from django.http import HttpResponse, JsonResponse
 from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.csrf import csrf_exempt
@@ -15,6 +17,11 @@ from rest_framework.permissions import BasePermission
 from rest_framework.response import Response
 
 from products_app.models import Order, Product
+from products_app.services.order_lifecycle import (
+    DeliveryVerificationError,
+    advance_order_lifecycle,
+    complete_delivery_with_code,
+)
 from products_app.services.order_services import OrderValidationError, cancel_customer_order
 from products_app.services.trending_service import refresh_trending_products
 
@@ -751,3 +758,102 @@ def twilio_delivery_dtmf_webhook(request, order_id):
             )
 
     return HttpResponse(build_dtmf_response_twiml(digit, order), content_type='application/xml')
+
+
+class AdminVerifyDeliveryAPI(AgentAdminAPIView):
+    def post(self, request, order_id: int):
+        if request.data.get('confirmed') is not True:
+            return agent_error(
+                'confirmation_required',
+                'confirmed=true is required to verify delivery.',
+                status_code=400,
+            )
+
+        raw_code = request.data.get('code')
+        if raw_code is None or str(raw_code).strip() == '':
+            return agent_error('validation_error', 'code is required.', status_code=400)
+
+        before_order = Order.objects.filter(pk=order_id).first()
+        prev_status = before_order.status if before_order else None
+
+        try:
+            order = complete_delivery_with_code(
+                order_id,
+                raw_code,
+                actor_label=getattr(request.user, 'email', '') or str(request.user.pk),
+            )
+        except DeliveryVerificationError as exc:
+            return agent_error(exc.code, exc.message, status_code=exc.status_code)
+
+        AgentAuditLog.objects.create(
+            actor=request.user,
+            action='verify_delivery_code',
+            object_id=str(order.id),
+            before_json={'status': prev_status},
+            after_json={
+                'status': order.status,
+                'delivered_at': order.delivered_at.isoformat() if order.delivered_at else None,
+            },
+            reason='4-digit delivery verification code confirmed',
+        )
+
+        return Response(
+            {
+                'ok': True,
+                'order': {
+                    'id': order.id,
+                    'order_number': order.order_number,
+                    'status': order.status,
+                    'delivered_at': order.delivered_at.isoformat() if order.delivered_at else None,
+                },
+            }
+        )
+
+
+@csrf_exempt
+def cron_advance_orders_view(request):
+    """Advance order lifecycle automatically via Vercel Cron (GET) or webhook/n8n (POST)."""
+    if request.method not in ('GET', 'POST'):
+        return JsonResponse(
+            {'ok': False, 'error': {'code': 'method_not_allowed', 'message': 'GET or POST required.'}},
+            status=405,
+        )
+
+    auth_header = (request.META.get('HTTP_AUTHORIZATION') or '').strip()
+    token = ''
+    if auth_header.lower().startswith('bearer '):
+        token = auth_header[7:].strip()
+
+    allowed_secrets = [
+        secret
+        for secret in (
+            (os.environ.get('CRON_SECRET') or '').strip(),
+            (getattr(settings, 'AGENT_JWT_SECRET', '') or '').strip(),
+        )
+        if secret
+    ]
+    if not token or not any(hmac.compare_digest(token, secret) for secret in allowed_secrets):
+        return JsonResponse(
+            {'ok': False, 'error': {'code': 'unauthorized', 'message': 'Invalid or missing cron bearer token.'}},
+            status=401,
+        )
+
+    trigger_calls = str(request.GET.get('trigger_calls', '')).strip().lower() in {'1', 'true', 'yes'}
+    if request.method == 'POST' and request.body:
+        try:
+            body = json.loads(request.body.decode('utf-8'))
+            if isinstance(body, dict) and 'trigger_calls' in body:
+                trigger_calls = bool(body.get('trigger_calls'))
+        except (ValueError, UnicodeDecodeError):
+            pass
+
+    summary = advance_order_lifecycle(trigger_calls=trigger_calls)
+    AgentAuditLog.objects.create(
+        actor=None,
+        action='cron_advance_orders',
+        object_id='batch',
+        before_json={},
+        after_json=summary['counts'],
+        reason=f'Automated order lifecycle run (trigger_calls={trigger_calls})',
+    )
+    return JsonResponse({'ok': True, **summary})
