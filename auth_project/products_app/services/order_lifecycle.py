@@ -1,7 +1,14 @@
 from __future__ import annotations
 
+import base64
 import hashlib
 import hmac
+import json
+import os
+import re
+import urllib.error
+import urllib.parse
+import urllib.request
 from datetime import timedelta
 
 from django.conf import settings
@@ -51,6 +58,57 @@ class DeliveryVerificationError(Exception):
         self.code = code
         self.message = message
         self.status_code = status_code
+
+
+def normalize_phone_e164(raw_phone: str) -> str | None:
+    """Convert Indian 10-digit or formatted phone numbers to E.164 (+91XXXXXXXXXX)."""
+    raw = (raw_phone or '').strip()
+    if not raw:
+        return None
+    if raw.startswith('+'):
+        digits = '+' + re.sub(r'\D', '', raw[1:])
+        return digits if 10 <= len(digits) <= 16 else None
+    digits = re.sub(r'\D', '', raw)
+    if len(digits) == 11 and digits.startswith('0'):
+        digits = digits[1:]
+    if len(digits) == 10:
+        return f'+91{digits}'
+    if len(digits) == 12 and digits.startswith('91'):
+        return f'+{digits}'
+    return None
+
+
+def send_out_for_delivery_sms(order: Order, message_body: str | None = None) -> dict | None:
+    """Send Out-for-Delivery SMS via Twilio Messages API if TWILIO_* env vars are set."""
+    sid = (os.environ.get('TWILIO_ACCOUNT_SID') or getattr(settings, 'TWILIO_ACCOUNT_SID', '') or '').strip()
+    token = (os.environ.get('TWILIO_AUTH_TOKEN') or getattr(settings, 'TWILIO_AUTH_TOKEN', '') or '').strip()
+    from_number = (os.environ.get('TWILIO_PHONE_NUMBER') or getattr(settings, 'TWILIO_PHONE_NUMBER', '') or '').strip()
+    if not (sid and token and from_number):
+        return None
+
+    to_number = normalize_phone_e164(order.shipping_phone)
+    if not to_number:
+        return None
+
+    body = message_body or format_out_for_delivery_message(order)
+    endpoint = f'https://api.twilio.com/2010-04-01/Accounts/{sid}/Messages.json'
+    payload = urllib.parse.urlencode({
+        'To': to_number,
+        'From': from_number,
+        'Body': body,
+    }).encode('utf-8')
+    auth_b64 = base64.b64encode(f'{sid}:{token}'.encode('utf-8')).decode('ascii')
+    req = urllib.request.Request(
+        endpoint,
+        data=payload,
+        method='POST',
+        headers={
+            'Authorization': f'Basic {auth_b64}',
+            'Content-Type': 'application/x-www-form-urlencoded',
+        },
+    )
+    with urllib.request.urlopen(req, timeout=12) as resp:
+        return json.loads(resp.read().decode('utf-8'))
 
 
 def format_out_for_delivery_message(order: Order) -> str:
@@ -276,6 +334,11 @@ def advance_order_lifecycle(now=None, *, send_emails: bool = True) -> dict:
                     emails_sent_ids.append(transitioned_order.id)
             except Exception as exc:
                 email_errors.append({'order_id': transitioned_order.id, 'error': str(exc)})
+            if transitioned_event == Order.STATUS_SHIPPED:
+                try:
+                    send_out_for_delivery_sms(transitioned_order)
+                except Exception:
+                    pass
 
     return {
         'checked_at': current_time.isoformat(),

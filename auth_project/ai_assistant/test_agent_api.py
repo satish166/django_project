@@ -779,7 +779,14 @@ class AgentAPITests(TestCase):
         self.assertIn(b'Delivery Verification Code', detail_shipped.content)
         self.assertIn(code.encode('utf-8'), detail_shipped.content)
 
-        # Admin verify-delivery with wrong code returns 400
+        # Admin verify-delivery UI page rejects wrong code and accepts right code
+        self.client.force_login(staff)
+        admin_verify_url = f'/admin/products_app/order/{order.id}/verify-delivery/'
+        admin_page = self.client.get(admin_verify_url)
+        self.assertEqual(admin_page.status_code, 200)
+        self.assertIn(b'Enter Customer 4-Digit Delivery Code', admin_page.content)
+
+        # Admin verify-delivery API with wrong code returns 400
         staff_token, _ = issue_agent_jwt(staff)
         wrong_code = '0000' if code != '0000' else '9999'
         bad_verify = self.client.post(
