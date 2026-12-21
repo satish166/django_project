@@ -199,13 +199,45 @@ def get_plp_context(request=None):
             category__slug=selected_category
         )
 
-    # Step 5: Search filter
+    # Step 5: Search filter (products, categories, numeric ID)
+    clean_search = search_query.lstrip('#').strip()
     if search_query:
-        filtered_products = filtered_products.filter(
+        product_q = (
             Q(name__icontains=search_query)
             | Q(description__icontains=search_query)
             | Q(category__name__icontains=search_query)
+            | Q(category__slug__icontains=search_query)
         )
+        if clean_search.isdigit():
+            product_q |= Q(id=int(clean_search))
+        filtered_products = filtered_products.filter(product_q)
+
+    matching_categories = []
+    matching_orders = []
+    if clean_search:
+        matching_categories = list(
+            Category.objects.filter(
+                Q(name__icontains=clean_search) | Q(slug__icontains=clean_search)
+            ).order_by('name')[:8]
+        )
+        if request is not None and request.user.is_authenticated:
+            order_qs = Order.objects.prefetch_related('items__product').order_by('-created_at')
+            if not request.user.is_staff:
+                order_qs = order_qs.filter(user=request.user)
+            order_q = (
+                Q(order_number__icontains=clean_search)
+                | Q(status__icontains=clean_search)
+                | Q(items__product__name__icontains=clean_search)
+            )
+            if clean_search.isdigit():
+                order_q |= Q(id=int(clean_search))
+            if request.user.is_staff:
+                order_q |= (
+                    Q(shipping_name__icontains=clean_search)
+                    | Q(shipping_phone__icontains=clean_search)
+                    | Q(shipping_city__icontains=clean_search)
+                )
+            matching_orders = list(order_qs.filter(order_q).distinct()[:8])
 
     # Step 6: Price filters
     if min_price is not None:
@@ -316,6 +348,8 @@ def get_plp_context(request=None):
         'image_search_preview': image_search_preview,
         'image_search_filename': image_search_filename,
         'is_image_search': bool(image_search_results),
+        'matching_categories': matching_categories,
+        'matching_orders': matching_orders,
     }
 
 

@@ -29,6 +29,47 @@
     </div>
     {% endif %}
 
+    {% if matching_categories or matching_orders %}
+    <div style="margin-bottom: 18px; display: grid; gap: 12px;">
+        {% if matching_categories %}
+        <div style="background:#ffffff;border:1px solid #e2e8f0;border-radius:12px;padding:12px 14px;">
+            <div style="font-size:0.78rem;font-weight:700;text-transform:uppercase;letter-spacing:0.05em;color:#64748b;margin-bottom:8px;">Matching Categories</div>
+            <div style="display:flex;flex-wrap:wrap;gap:8px;">
+                {% for cat in matching_categories %}
+                <a href="{% url 'shop' %}?category={{ cat.slug }}#catalog-section" style="padding:5px 12px;border-radius:999px;background:#f1f5f9;color:#0f172a;font-size:0.86rem;font-weight:600;text-decoration:none;border:1px solid #cbd5e1;">{{ cat.name }}</a>
+                {% endfor %}
+            </div>
+        </div>
+        {% endif %}
+
+        {% if matching_orders %}
+        <div style="background:#ffffff;border:1px solid #e2e8f0;border-radius:12px;padding:12px 14px;">
+            <div style="font-size:0.78rem;font-weight:700;text-transform:uppercase;letter-spacing:0.05em;color:#64748b;margin-bottom:8px;">Matching Orders</div>
+            <div style="display:grid;gap:8px;">
+                {% for ord in matching_orders %}
+                <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;padding:10px 12px;border-radius:10px;background:#f8fafc;border:1px solid #e2e8f0;">
+                    <div>
+                        <strong style="color:#0f172a;">Order #{{ ord.order_number }}</strong>
+                        <span style="margin-left:8px;padding:2px 8px;border-radius:999px;background:#dbeafe;color:#1d4ed8;font-size:0.76rem;font-weight:700;text-transform:uppercase;">{{ ord.get_status_display }}</span>
+                        <div style="font-size:0.83rem;color:#475569;margin-top:3px;">
+                            Rs. {{ ord.total_amount }} · {{ ord.created_at|date:"d M Y" }} · {{ ord.shipping_name }}
+                        </div>
+                    </div>
+                    <div style="display:flex;gap:8px;align-items:center;">
+                        {% if ord.user_id == request.user.id %}
+                        <a href="{% url 'order-detail' ord.id %}" class="btn-primary-store" style="padding:6px 12px;font-size:0.84rem;text-decoration:none;">Track Order</a>
+                        {% elif request.user.is_staff %}
+                        <a href="{% url 'admin:products_app_order_change' ord.id %}" class="btn-primary-store" style="padding:6px 12px;font-size:0.84rem;text-decoration:none;">Open in Admin</a>
+                        {% endif %}
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+        {% endif %}
+    </div>
+    {% endif %}
+
     <div id="product-grid" class="product-grid" {% if not products %}hidden{% endif %}>
         {% for product in products %}
         <article class="product-card" data-category="{{ product.category.slug }}" data-price="{{ product.price }}"
@@ -102,7 +143,7 @@
         {% endfor %}
     </div>
 
-    <div id="empty-state" class="catalog-state-card" role="status" aria-live="polite" {% if products %}hidden{% endif %}>
+    <div id="empty-state" class="catalog-state-card" role="status" aria-live="polite" {% if products or matching_orders or matching_categories %}hidden{% endif %}>
         <div class="state-icon state-icon-empty" aria-hidden="true">
             <i class="bi bi-search"></i>
         </div>

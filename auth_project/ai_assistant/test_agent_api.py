@@ -817,6 +817,19 @@ class AgentAPITests(TestCase):
         order.refresh_from_db()
         self.assertEqual(order.status, Order.STATUS_COMPLETED)
 
+        # Global search finds customer's own order by order_number (and hides other users' orders)
+        self.client.force_login(customer)
+        order_search = self.client.get(f'/shop/?q={order.order_number}')
+        self.assertEqual(order_search.status_code, 200)
+        self.assertIn(b'Matching Orders', order_search.content)
+        self.assertIn(f'Order #{order.order_number}'.encode('utf-8'), order_search.content)
+
+        self.client.force_login(self.user_b)
+        other_search = self.client.get(f'/shop/?q={order.order_number}')
+        self.assertEqual(other_search.status_code, 200)
+        self.assertNotIn(b'Matching Orders', other_search.content)
+        self.assertNotIn(f'Order #{order.order_number}'.encode('utf-8'), other_search.content)
+
         # Verify lifecycle emails were sent for confirmed, shipped (with 4-digit code), delivered, completed
         from django.core import mail
         subjects = [m.subject for m in mail.outbox if order.order_number in m.subject]
